@@ -176,19 +176,19 @@ class XTRAINSRealization(Realization):
         """The fewest edits whose valuation is exactly Vcf, ties broken by render_seed."""
         cfg = self.config(x)
 
-        # what the counterfactual must look like, on the attributes of A only
+        # target: Vcf on the attributes of A (without potential auxiliary concept attributes)
         target = {}
         for a in self.attributes:
             target[a] = Vcf[a]
 
-        # the single edits worth considering for the changes S asked for
+        # PER WAGON: single edits that move one wagon toward what S asked for
         edits = possible_edits(cfg, self.changes(V, Vcf))
 
-        # try sets of 1 edit, then 2, ... : the first k with a solution is the
-        # minimal number of edits, so the counterfactual stays as close to x as possible
+        # PER TRAIN: combine k wagon edits
         for k in range(1, self.max_edits + 1):
             solutions = []
             for edit_set in itertools.combinations(edits, k):
+                # two values for the same wagon property: really fewer edits, skip
                 if same_property_twice(edit_set):
                     continue
                 new = apply(cfg, edit_set)
@@ -197,10 +197,9 @@ class XTRAINSRealization(Realization):
                 if valuation(new) == target:
                     solutions.append(new)
 
-            # several solutions with k edits
+            # choose one of the edits found (minimal k first)
             if solutions:
                 return random.Random(cfg['render_seed']).choice(solutions)
-
         return None
 
     def realize(self, x, V, Vcf):
@@ -229,7 +228,8 @@ if __name__ == '__main__':
     df = attribute_columns(pd.read_csv(XTRAINSConfig.labels_path), configs, exp_setup.attributes)
     R = XTRAINSRealization(df, configs)
     phi = exp_setup.concepts[CONCEPT]
-    xs = [x for x in df.index if phi.eval(labeling(df, x, exp_setup.attributes))][:10]
+    _df = df[df[CONCEPT] == 1]
+    xs = [x for x in _df.index ][:10]
     for x in xs:
         V = exp_setup.extend(labeling(df, x, exp_setup.attributes), CONCEPT)
         x_cf = counterfactual_intervention(x, V, CONCEPT, K, R, seed=x)
