@@ -1,44 +1,63 @@
-import itertools
 import random
 
+
 class SymbolicCF:
-    def flip(self, V, attributes):
-        W = dict(V)
-        for a in attributes:
-            W[a] = not W[a]
-        return W
 
-    def distance(self, V, W):
-        return frozenset(a for a in V if V[a] != W[a])
+    def flip(self, labeling, attributes):
+        new_labeling = dict(labeling)
+        for attribute in attributes:
+            new_labeling[attribute] = not new_labeling[attribute]
+        return new_labeling
 
-    def minimal(self, V, candidates):
-        ds = [self.distance(V, W) for W in candidates]
-        return [W for W, d in zip(candidates, ds) if not any(e < d for e in ds)]
+    def distance_set_inclusion(self, labeling, other):
+        differ = set()
+        for attribute in labeling:
+            if labeling[attribute] != other[attribute]:
+                differ.add(attribute)
+        return frozenset(differ)
 
-    def repairs(self, V, flipped, K):
+    def consistency_changes(self, labeling, target, K):
+        """The valid, plausible and minimal counterfactuals: flip the target, then flip
+        only what K forces, minimally wrt set inclusion."""
+
         found = []
-        frontier = {frozenset(flipped)}
-        while frontier:
-            next_frontier = set()
-            for F in frontier:
-                if any(self.distance(V, W) <= F for W in found):
+        level = {frozenset([target])}
+        while level:
+            next_level = set()
+            for changed in level:
+                # contains a counterfactual already found: cannot be minimal
+                contains_found = False
+                for counterfactual in found:
+                    if self.distance_set_inclusion(labeling, counterfactual).issubset(changed):
+                        contains_found = True
+                if contains_found:
                     continue
-                W = self.flip(V, F)
-                broken = [f for f in K if not f.eval(W)]
-                if not broken:
-                    found.append(W)
-                else:
-                    for b in broken[0].atoms() - F:
-                        next_frontier.add(F | {b})
-            frontier = next_frontier
+
+                counterfactual = self.flip(labeling, changed)
+                false_formulas = []
+                for formula in K:
+                    if not formula.eval(counterfactual):
+                        false_formulas.append(formula)
+
+                # option 1: consistent with K -> a minimal and plausible counterfactual
+                if not false_formulas:
+                    found.append(counterfactual)
+                    continue
+
+                # option 2: not consistent with K -> more changes are needed
+                for attribute in false_formulas[0].atoms():
+                    if attribute not in changed:
+                        next_level.add(changed.union([attribute]))
+            level = next_level
+
+            found.sort(key=lambda cf: (len(self.distance_set_inclusion(labeling, cf)),
+                                                   sorted(self.distance_set_inclusion(labeling, cf))))
+
         return found
 
-    def candidates(self, V, a, K):
-        found = self.minimal(V, self.repairs(V, [a], K))
-        return sorted(found, key=lambda W: (len(self.distance(V, W)), sorted(self.distance(V, W))))
-    
     def select(self, candidates, seed):
+        """Pseudo-random choice among the candidates."""
         return random.Random(seed).choice(candidates)
 
-    def __call__(self, V, a, K, seed=0):
-        return self.select(self.candidates(V, a, K), seed)
+    def __call__(self, labeling, target, K, seed=0):
+        return self.select(self.consistency_changes(labeling, target, K), seed)
