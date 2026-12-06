@@ -1,3 +1,6 @@
+import pandas as pd
+
+from configs.dataset import AdultConfig
 from configs.experimental_setup import AdultSetup
 from src.framework.realization_cf import Realization
 
@@ -25,25 +28,6 @@ ENCODINGS = {
 }
 CODE = {c: {n: i for i, n in enumerate(names)} for c, names in ENCODINGS.items()}
 
-
-def attribute_columns(df):
-    df = df.copy()
-    df['white'] = df['race'] == CODE['race']['White']
-    df['us_native'] = df['native-country'] == CODE['native-country']['United-States']
-    df['educ_ge13'] = df['education-num'] >= 13
-    df['prof_or_exec'] = df['occupation'].isin([CODE['occupation']['Prof-specialty'],
-                                                CODE['occupation']['Exec-managerial']])
-    df['married_civ'] = df['marital-status'] == CODE['marital-status']['Married-civ-spouse']
-    df['husband'] = df['relationship'] == CODE['relationship']['Husband']
-    df['male'] = df['sex'] == CODE['sex']['Male']
-    df['age_odd'] = df['age'] % 2 == 1
-    df['age_30_55'] = df['age'].between(30, 55)
-    df['hours_ge45'] = df['hours-per-week'] >= 45
-    df['has_gain'] = df['capital-gain'] > 0
-    df['has_loss'] = df['capital-loss'] > 0
-    return df
-
-
 class AdultRealization(Realization):
     EDITS = {
         ('white', True): ('race', CODE['race']['White']),
@@ -60,8 +44,8 @@ class AdultRealization(Realization):
         ('has_loss', False): ('capital-loss', 0),
     }
 
-    def __init__(self, df, setup=AdultSetup):
-        self.df = df
+    def __init__(self, df=None, setup=AdultSetup):
+        self.df = pd.read_csv(AdultConfig.labels_path) if df is None else df
         self.attributes = setup.attributes
 
     def realize(self, x, V, Vcf):
@@ -80,9 +64,9 @@ if __name__ == '__main__':
     from src.framework.counterfactual_intervention import counterfactual_intervention, labeling
     from src.utils.common_paths import ADULT_CSV_PATH
 
-    CONCEPT = 'DemographicMajority'
+    CONCEPT = 'c_demographic_majority'
 
-    df = attribute_columns(pd.read_csv(ADULT_CSV_PATH))
+    df = pd.read_csv(ADULT_CSV_PATH)
     exp_setup = AdultSetup
     K = exp_setup.knowledge(CONCEPT)
     f = exp_setup.concepts[CONCEPT]

@@ -7,22 +7,20 @@ from src.framework.realization_cf import Realization
 from src.generation.xtrains.config_generator import gen_cargo_settings
 from src.generation.xtrains.utils import render_in_mem
 
-FREIGHT = ['ssquare', 'msquare', 'xlsquare', 'triangle', 'invtriangle', 'diamond', 'hexagon']
 VALUES = {
-    'cargo_type': ['none', 'ssquare', 'msquare', 'circle', 'triangle', 'invtriangle',
-                   'diamond', 'hexagon'],
+    'cargo_type': ['none', 'ssquare', 'msquare', 'circle', 'triangle', 'invtriangle', 'diamond', 'hexagon'],
     'shape': ['box', 'trapezoid', 'superellipse', 'reinforced'],
     'roof': ['open', 'flat', 'triangular', 'saw'],
     'width': [1.0, 1.42],
 }
 
-
+# wagon-level attributes definitions
 def circle(car):
     return car['cargo_type'] == 'circle'
 
 
 def freight(car):
-    return car['cargo_type'] in FREIGHT
+    return car['cargo_type'] in ['ssquare', 'msquare', 'xlsquare', 'triangle', 'invtriangle', 'diamond', 'hexagon']
 
 
 def empty(car):
@@ -71,17 +69,9 @@ def valuation(cfg):
     return V
 
 
-def attribute_columns(df, configs, attributes, name_col=XTRAINSConfig.img_path_col):
-    df = df.copy()
-    values = [valuation(configs[name]) for name in df[name_col]]
-    for a in attributes:
-        df[a] = [V[a] for V in values]
-    return df
-
-
 def apply(cfg, edits):
-    """Copy of the config with the edits applied. An edit is (wagon, property, value);
-    the property 'remove' removes the wagon."""
+    """Copy of the config with the edits applied. an edit is (wagon, property, value), and the special property 'remove' removes the wagon.
+    """
     # copy the config and each wagon, so the original config is never modified
     new = dict(cfg)
     cars = []
@@ -90,7 +80,7 @@ def apply(cfg, edits):
 
     removed = []
     for wagon, prop, value in edits:
-        # removals are applied at the end, so wagon indices stay valid meanwhile
+        # removals are applied at the end, so wagon indices stay valid
         if prop == 'remove':
             removed.append(wagon)
             continue
@@ -114,8 +104,8 @@ def apply(cfg, edits):
 
 
 def possible_edits(cfg, changes):
-    """Single edits that make one wagon start or stop satisfying the predicate
-    of an attribute that S changed, in the direction S asked for."""
+    """ singular edits that make one wagon start or stop satisfying the predicate
+    of an attribute that S changed """
     edits = []
     for attribute, value in changes:
         for wagon in range(len(cfg['cars'])):
@@ -128,14 +118,13 @@ def possible_edits(cfg, changes):
                     edits.append(edit)
                 continue
 
-            # the wagon predicate behind this attribute, e.g. circle for passenger_car
+            # the wagon predicate that changes the attribute's valuation
             pred = VALUATIONS[attribute][0]
 
-            # this wagon already agrees with what S asked for: nothing to change here
             if pred(car) == value:
                 continue
 
-            # try every other value of every property of this wagon, one at a time,
+            # change properties of the wagon's config
             # and keep those that make the wagon agree with what S asked for
             for prop in VALUES:
                 for v in VALUES[prop]:
@@ -160,9 +149,15 @@ def same_property_twice(edit_set):
 
 
 class XTRAINSRealization(Realization):
-    def __init__(self, df, configs, setup=XTRAINSSetup, name_col=XTRAINSConfig.img_path_col,
+    def __init__(self,
+                 df=None,
+                 configs=None,
+                 setup=XTRAINSSetup, name_col=XTRAINSConfig.img_path_col,
                  max_edits=4, render=render_in_mem):
-        self.df = df
+
+        self.df = pd.read_csv(XTRAINSConfig.labels_path) if df is None else df
+        if configs is None:
+            configs = read_configs(XTRAINSConfig.configs_path, datasets_path=str(DATASETS_PATH), as_dict=True)
         self.configs = configs
         self.name_col = name_col
         self.max_edits = max_edits
@@ -172,32 +167,32 @@ class XTRAINSRealization(Realization):
     def config(self, x):
         return self.configs[self.df.loc[x, self.name_col]]
 
-    def edited_config(self, x, V, Vcf):
-        """The fewest edits whose valuation is exactly Vcf, ties broken by render_seed."""
-        cfg = self.config(x)
 
-        # target: Vcf on the attributes of A (without potential auxiliary concept attributes)
-        target = {}
-        for a in self.attributes:
-            target[a] = Vcf[a]
+    def edited_config(self, x, V, Vcf):
+        """The fewest edits that make every change S asked for, ties broken by render_seed."""
+        cfg = self.config(x)
+        changes = self.changes(V, Vcf)
 
         # PER WAGON: single edits that move one wagon toward what S asked for
-        edits = possible_edits(cfg, self.changes(V, Vcf))
+        edits = possible_edits(cfg, changes)
 
         # PER TRAIN: combine k wagon edits
         for k in range(1, self.max_edits + 1):
             solutions = []
             for edit_set in itertools.combinations(edits, k):
-                # two values for the same wagon property: really fewer edits, skip
+                # two values for the same wagon property, skip (e.g. two cargo edits)
                 if same_property_twice(edit_set):
                     continue
                 new = apply(cfg, edit_set)
+                realized = valuation(new)
 
-                # soundness
-                if valuation(new) == target:
+                # check if the amount of modifications is enough for the predicate to flip
+                done = True
+                for a, value in changes:
+                    if realized[a] != value:
+                        done = False
+                if done:
                     solutions.append(new)
-
-            # choose one of the edits found (minimal k first)
             if solutions:
                 return random.Random(cfg['render_seed']).choice(solutions)
         return None
@@ -219,17 +214,17 @@ if __name__ == '__main__':
     from src.utils.common_paths import DATASETS_PATH
     from src.utils.pickle import read_configs
 
-    CONCEPT = 'WarTrain'
+    CONCEPT = 'ReinforcedCar'
 
-    configs = read_configs(XTRAINSConfig.configs_path, datasets_path=str(DATASETS_PATH), as_dict=True)
     exp_setup = XTRAINSSetup
     K = exp_setup.knowledge(CONCEPT)
 
-    df = attribute_columns(pd.read_csv(XTRAINSConfig.labels_path), configs, exp_setup.attributes)
-    R = XTRAINSRealization(df, configs)
+    df = pd.read_csv(XTRAINSConfig.labels_path)
+
+    R = XTRAINSRealization(df)
     phi = exp_setup.concepts[CONCEPT]
     _df = df[df[CONCEPT] == 1]
-    xs = [x for x in _df.index ][:10]
+    xs = [x for x in _df.index ][:1000]
     for x in xs:
         V = exp_setup.extend(labeling(df, x, exp_setup.attributes), CONCEPT)
         x_cf = counterfactual_intervention(x, V, CONCEPT, K, R, seed=x)

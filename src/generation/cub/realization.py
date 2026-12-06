@@ -7,35 +7,41 @@ from configs.experimental_setup import CUBSetup
 from src.framework.realization_cf import Realization
 from src.generation.utils.bounding_box_based import BoundingBoxInterventionPrimitives as P
 
-# attribute bounding box id
-BEAK, BELLY, BREAST, CROWN, FOREHEAD, L_EYE, NAPE, R_EYE, THROAT = 2, 3, 4, 5, 6, 7, 10, 11, 15
-
-# circle radius of each body part
-RADIUS = {BEAK: 0.15, CROWN: 0.09, FOREHEAD: 0.07, NAPE: 0.08, BREAST: 0.16,
-          BELLY: 0.16, THROAT: 0.11, L_EYE: 0.017, R_EYE: 0.017}
-
-# blur level
-BLUR = 0.20
-
-# attribute: (body parts, image edit)
-REGIONS = {
-    'attr_4': ([BEAK], P.blur_circle),
-    'attr_5': ([BEAK], P.blur_circle),
-    'attr_104': ([CROWN, FOREHEAD, NAPE, THROAT], P.blur_circle),
-    'attr_112': ([BREAST], P.invert_circle),
-    'attr_134': ([THROAT], P.invert_circle),
-    'attr_148': ([L_EYE, R_EYE], P.invert_circle),
-    'attr_198': ([BELLY], P.invert_circle),
-    'attr_204': ([BELLY], P.invert_circle),
-    'attr_306': ([CROWN], P.invert_circle),
-    'attr_307': ([CROWN], P.invert_circle),
-}
-
 
 class CUBRealization(Realization):
-    def __init__(self, df, images_path, ids_path, parts_path, boxes_path, setup=CUBSetup,
+    # attribute bounding box id
+    BEAK, BELLY, BREAST, CROWN, FOREHEAD, L_EYE, NAPE, R_EYE, THROAT = 2, 3, 4, 5, 6, 7, 10, 11, 15
+
+    # circle radius of each body part
+    RADIUS = {BEAK: 0.15, CROWN: 0.09, FOREHEAD: 0.07, NAPE: 0.08, BREAST: 0.16,
+              BELLY: 0.16, THROAT: 0.11, L_EYE: 0.017, R_EYE: 0.017}
+
+    # blur level
+    BLUR = 0.20
+
+    # attribute: (body parts, image edit)
+    REGIONS = {
+        'attr_4': ([BEAK], P.blur_circle),
+        'attr_5': ([BEAK], P.blur_circle),
+        'attr_104': ([CROWN, FOREHEAD, NAPE, THROAT], P.blur_circle),
+        'attr_112': ([BREAST], P.invert_circle),
+        'attr_134': ([THROAT], P.invert_circle),
+        'attr_148': ([L_EYE, R_EYE], P.invert_circle),
+        'attr_198': ([BELLY], P.invert_circle),
+        'attr_204': ([BELLY], P.invert_circle),
+        'attr_306': ([CROWN], P.invert_circle),
+        'attr_307': ([CROWN], P.invert_circle),
+    }
+
+    def __init__(self,
+                 df=None,
+                 images_path=CUBConfig.images_path,
+                 ids_path=CUBConfig.labels_path,
+                 parts_path=CUBConfig.bb_parts_path,
+                 boxes_path=CUBConfig.bb_path,
+                 setup=CUBSetup,
                  name_col=CUBConfig.img_path_col):
-        self.df = df
+        self.df = pd.read_csv(CUBConfig.labels_path) if df is None else df
         self.images_path = images_path
         self.name_col = name_col
         self.attributes = setup.attributes
@@ -62,18 +68,18 @@ class CUBRealization(Realization):
         if not visible:
             return None
         _, _, bw, bh = self.boxes[i]
-        r = int(RADIUS[part] * max(bw, bh))
+        r = int(self.RADIUS[part] * max(bw, bh))
         h, w = shape[:2]
         return max(int(px) - r, 0), max(int(py) - r, 0), min(int(px) + r, w), min(int(py) + r, h)
 
     def edit(self, img, i, a):
-        parts, primitive = REGIONS[a]
+        parts, primitive = self.REGIONS[a]
         for part in parts:
             box = self.part_box(i, part, img.shape)
             if box is None:
                 continue
             if primitive is P.blur_circle:
-                img = primitive(img, box, BLUR * max(box[2] - box[0], box[3] - box[1]))
+                img = primitive(img, box, self.BLUR * max(box[2] - box[0], box[3] - box[1]))
             else:
                 img = primitive(img, box)
         return img
@@ -95,14 +101,14 @@ if __name__ == '__main__':
     import matplotlib.pyplot as plt
 
     from src.framework.counterfactual_intervention import counterfactual_intervention, labeling
-    from src.utils.common_paths import CUB_BB_PATH, CUB_CSV_PATH, CUB_IMAGE_PATH, CUB_PARTS_PATH
+    from src.utils.common_paths import CUB_CSV_PATH
 
     ATTRIBUTE = 'attr_204'
 
     df = pd.read_csv(CUB_CSV_PATH)
     exp_setup = CUBSetup
     K = exp_setup.knowledge(ATTRIBUTE)
-    R = CUBRealization(df, CUB_IMAGE_PATH, CUB_CSV_PATH, CUB_PARTS_PATH, CUB_BB_PATH)
+    R = CUBRealization()
     for x in df.index[df[ATTRIBUTE] == 1]:
         V = exp_setup.extend(labeling(df, x, exp_setup.attributes), ATTRIBUTE)
         x_cf = counterfactual_intervention(x, V, ATTRIBUTE, K, R)

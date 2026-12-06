@@ -1,5 +1,5 @@
 import json
-
+import pandas as pd
 import numpy as np
 from PIL import Image
 
@@ -24,8 +24,12 @@ class GTSRBRealization(Realization):
         'White_Ground': P.invert_polygon,
     }
 
-    def __init__(self, df, images_path, parts_path, setup=GTSRBSetup, name_col=GTSRBConfig.img_path_col):
-        self.df = df
+    def __init__(self, df=None,
+                         images_path=GTSRBConfig.images_path,
+                         parts_path=GTSRBConfig.bb_parts_path,
+                         setup=GTSRBSetup,
+                         name_col=GTSRBConfig.img_path_col):
+        self.df = pd.read_csv(GTSRBConfig.labels_path) if df is None else df
         self.images_path = images_path
         self.polygons = json.load(open(parts_path))
         self.name_col = name_col
@@ -51,14 +55,13 @@ if __name__ == '__main__':
     import pandas as pd
 
     from src.framework.counterfactual_intervention import counterfactual_intervention, labeling
-    from src.utils.common_paths import GTSRB_IMAGE_PATH
 
     ATTRIBUTE = 'Symbol'
 
     df = pd.read_csv(GTSRBConfig.labels_path)
     exp_setup = GTSRBSetup
     K = exp_setup.knowledge(ATTRIBUTE)
-    R = GTSRBRealization(df, GTSRB_IMAGE_PATH, GTSRBConfig.bb_parts_path)
+    R = GTSRBRealization()
 
     for x in df.index[df[ATTRIBUTE] == 1]:
         V = exp_setup.extend(labeling(df, x, exp_setup.attributes), ATTRIBUTE)

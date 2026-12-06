@@ -1,3 +1,4 @@
+import pandas as pd
 import torch
 import torchvision.transforms as T
 from PIL import Image
@@ -9,9 +10,13 @@ from src.utils.models.AttGAN import Generator
 
 
 class CelebaRealization(Realization):
-    def __init__(self, df, images_path, ckpt_path, setup=CelebASetup, name_col=CelebaConfig.img_path_col,
+    def __init__(self,
+                 df=None,
+                 images_path=CelebaConfig.images_path,
+                 ckpt_path=CelebaConfig.generator_model_path,
+                 setup=CelebASetup, name_col=CelebaConfig.img_path_col,
                  device='cpu', thres_int=0.5, test_int=1.0, img_size=128, crop=170, resize_pre=190):
-        self.df = df
+        self.df = pd.read_csv(CelebaConfig.labels_path) if df is None else df
         self.images_path = images_path
         self.name_col = name_col
         self.device = device
@@ -47,14 +52,14 @@ if __name__ == '__main__':
     import pandas as pd
 
     from src.framework.counterfactual_intervention import counterfactual_intervention, labeling
-    from src.utils.common_paths import ASSETS_PATH, CELEBA_CSV_PATH, CELEBA_IMAGE_PATH  # adjust
+    from src.utils.common_paths import CELEBA_CSV_PATH
 
     ATTRIBUTE = 'Blond_Hair'
 
     df = pd.read_csv(CELEBA_CSV_PATH)
     exp_setup = CelebASetup
     K = exp_setup.knowledge(ATTRIBUTE)
-    R = CelebaRealization(df, CELEBA_IMAGE_PATH, ASSETS_PATH / 'generators' / 'attgan.pth', crop=190)
+    R = CelebaRealization(df, crop=190)
 
     for x in df.index[df[ATTRIBUTE] == 0][:10]:
         V = exp_setup.extend(labeling(df, x, exp_setup.attributes), ATTRIBUTE)
