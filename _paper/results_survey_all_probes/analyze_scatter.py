@@ -87,17 +87,19 @@ def plot_tolerance(df, tol=PLOT_TOL, tol_max=0.25):
     inside = diff <= tol
     outside = diff > tol
 
-    fig, axes = plt.subplots(1, 2, figsize=(8, 3))
+    fig, axes = plt.subplots(1, 2, figsize=(6.5, 2.2))
 
     ax = axes[0]
+    ax.set_xticks([0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
+    ax.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
 
     grid = np.linspace(0.49, 1.02, 200)
     line = (grid - RAND_ACC) / (1.0 - RAND_ACC)
     ax.plot(grid, line, ls="--", lw=1.1, color=GRAY, label="Alignment = Accuracy (Rescaled)")
     ax.fill_between(grid, line - tol, line + tol, color=GRAY, alpha=0.20, lw=0)
 
-    ax.scatter(x[inside], y[inside], alpha=0.9, s=25, color=BLUE)
-    ax.scatter(x[outside], y[outside], alpha=0.9, s=25, color=RED)
+    ax.scatter(x[inside], y[inside], alpha=0.9, s=15, color=BLUE)
+    ax.scatter(x[outside], y[outside], alpha=0.9, s=15, color=RED)
 
     ax.set_xlabel("Accuracy")
     ax.set_ylabel("Alignment")
@@ -119,12 +121,14 @@ def plot_tolerance(df, tol=PLOT_TOL, tol_max=0.25):
     ax.set_xlim(0, tol_max + 0.01)
     ax.set_ylim(-0.02, 1.02)
     ax.set_title("(b)", fontsize=12)
+    ax.set_xticks([0.0, 0.05, 0.10, 0.15, 0.20, 0.25])
+    ax.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
 
     for ax in axes:
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
 
-    plt.subplots_adjust(left=0.065, bottom=0.145, right=0.980, top=0.930, wspace=0.28)
+    plt.subplots_adjust(left=0.075, bottom=0.195, right=0.980, top=0.910, wspace=0.210)
     plt.show()
 
 
