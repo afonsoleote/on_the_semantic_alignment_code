@@ -92,7 +92,7 @@ SpeciesConfig = MainModelConfig(
     path=MAIN_NNS_PATH / 'Species.pth',
     concepts= ["attr_4", "attr_5", "attr_104", "attr_112",
               "attr_134","attr_148","attr_198" ,"attr_204",
-              "attr_226" ,"attr_306" ,"attr_307"],
+              "attr_306" ,"attr_307"],
     layers=['layer4.0.bn3'],
     protected = ["attr_4", "attr_5", "attr_104", "attr_112",
                  "attr_134", "attr_148", "attr_198", "attr_204",

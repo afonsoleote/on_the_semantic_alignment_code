@@ -3,6 +3,7 @@ from typing import Type, Optional, Callable
 
 from torchvision import transforms
 
+from configs.experimental_setup import XTRAINSSetup, Setup, GTSRBSetup, CUBSetup, CelebASetup, AdultSetup
 from configs.main_model import TypeAConfig, TypeBConfig, TypeCConfig, ClassIDConfig, SpeciesConfig, AttractiveConfig, \
     IncomeConfig
 from scripts.preliminaries_adult.main_income import AdultPreprocessor
@@ -31,6 +32,7 @@ class DatasetConfig:
     symbolic_prep_path: Optional[str] = None
     transform: Optional[Callable] = None
     load_input: Optional[Callable] = None
+    exp_setup: Type[Setup] = None
 
     def __repr__(self):
         return self.id
@@ -48,6 +50,7 @@ XTRAINSConfig = DatasetConfig(
     configs_path=XTRAINS_NEW_CONFIG_PATH,
     transform=transforms.Compose([transforms.ToTensor(),]),
     load_input=load_image_input,
+    exp_setup=XTRAINSSetup,
 )
 
 GTSRBConfig = DatasetConfig(
@@ -65,6 +68,7 @@ GTSRBConfig = DatasetConfig(
                            transforms.ToTensor(),
                        ]),
     load_input=load_image_input,
+    exp_setup=GTSRBSetup,
 
 )
 
@@ -88,6 +92,7 @@ CUBConfig = DatasetConfig(
                 ),
             ]),
     load_input = load_image_input_cub,
+    exp_setup = CUBSetup
 )
 
 CelebaConfig = DatasetConfig(
@@ -109,6 +114,7 @@ CelebaConfig = DatasetConfig(
             std=[0.229, 0.224, 0.225]),
     ]),
     load_input =load_image_input,
+    exp_setup=CelebASetup
 )
 
 
@@ -120,6 +126,7 @@ AdultConfig = DatasetConfig(
     models = (IncomeConfig, ),
     transform=AdultPreprocessor.load(ADULT_PREP_PATH).transform,
     load_input = load_row_input,
+    exp_setup=AdultSetup
 )
 
 
