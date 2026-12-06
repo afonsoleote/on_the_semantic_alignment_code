@@ -8,13 +8,15 @@ from sklearn.model_selection import train_test_split
 from torch.utils.data import DataLoader
 from torchvision import transforms
 
+from configs.experimental_setup import GTSRBSetup, CUBSetup, AdultSetup, XTRAINSSetup, CelebASetup
 from src.data.dataframe_data_handling import balanced_sample
 from src.data.datasets import GenericDataset
-from src.generation.adult.realization import AdultInterventionRegistryTabular
-from src.generation.celeba.realization import AttGANModel
-from src.generation.cub.realization import CubInterventionRegistry
-from src.generation.gtsrb.realization import GtsrbInterventionRegistry
-from src.generation.xtrains.intervention_registry import InterventionManagerXTRAINS
+from src.framework.counterfactual_intervention import labeling, counterfactual_intervention
+from src.generation.adult.realization import AdultRealization
+from src.generation.celeba.realization import CelebaRealization
+from src.generation.cub.realization import CUBRealization
+from src.generation.gtsrb.realization import GTSRBRealization
+from src.generation.xtrains.realization import XTRAINSRealization
 from src.generation.xtrains.utils import filter_configs, render_in_mem
 from src.probing.activations_extractor import ActivationsExtractor
 from src.utils.common_paths import DATASETS_PATH
@@ -94,7 +96,7 @@ class GenericDataModule:
         rng = np.random.default_rng(self.seed)
         idx = self._filter_conditionals(self.df.index.to_numpy(), conditionals)
         sub = self.df.loc[idx]
-        size = int(self.test_size / 2) # 6
+        size = int(self.test_size) # / 2)
 
         if mode is not None:
             pool = sub.index[sub[concept] == mode].to_numpy()
@@ -155,11 +157,36 @@ class GenericDataModule:
             x, y = x.to(device), y.to(device)
         return x, y
 
-######## counterfactual generation ########
-def get_counterfactual_pairs(self, concept, conditionals=None):
-    """Return (names, x_original, x_counterfactual) for an attribute intervention.
-    Depends on the realization function of each dataset"""
-    raise NotImplementedError
+    ######## counterfactual generation ########
+    def get_counterfactual_pairs(self, concept, conditionals=None):
+        """Return (names, x_original, x_counterfactual) for an attribute intervention.
+        Depends on the realization function of each dataset"""
+        raise NotImplementedError
+
+    def _cf_pool(self, concept, mode, conditionals=None):
+        """Every candidate sample for the intervention, in a seeded random order:
+        rows of the test pool with concept == mode that satisfy the conditionals."""
+        rng = np.random.default_rng(self.seed)
+        _, test_pool = self._base_pools()
+        idx = self._filter_conditionals(test_pool, conditionals)
+        sub = self.df.loc[idx]
+        pool = sub.index[sub[concept] == mode].to_numpy()
+        return rng.permutation(pool)
+
+    def counterfactuals(self, samples, concept, setup, R, size=None):
+        """Counterfactual pairs"""
+        K = setup.knowledge(concept)
+        x_origs, x_cfs = [], []
+        for x in samples:
+            if size is not None and len(x_origs) == size:
+                break
+            V = setup.extend(labeling(self.df, x, setup.attributes), concept)
+            x_cf = counterfactual_intervention(x, V, concept, K, R, seed=int(x))
+            if x_cf is None:
+                continue
+            x_origs.append(x)
+            x_cfs.append(x_cf)
+        return x_origs, x_cfs
 
 class GenericProbingDataModule(GenericDataModule):
     def __init__(self, dataset_config, out_features, batch_size,
@@ -172,8 +199,7 @@ class GenericProbingDataModule(GenericDataModule):
             device=device,)
 
         self.main_config = main_config
-        if to_extract is None:
-            self.to_extract = main_config.layers
+        self.to_extract = main_config.layers if to_extract is None else to_extract
         model = load_model(main_config.path, self.device)
         self.extractor = ActivationsExtractor(model, self.to_extract)
 
@@ -227,32 +253,25 @@ class GTSRBDataModule(GenericProbingDataModule):
         return train_pool, test_pool
 
     def get_counterfactual_pairs(self, concept, conditionals=None):
-        reg = GtsrbInterventionRegistry()
+        R = GTSRBRealization(self.df)
         transform = self._transform('predict')
         load_input = self.dataset_config.load_input
         name_col = self.dataset_config.img_path_col
-        imgs_path = self.dataset_config.images_path
 
-        annotated = reg.polygons.get(concept, {})
-        cand_names = [n for n, p in annotated.items() if p]
-        cand_idx = self.df.index[self.df[name_col].isin(cand_names)].to_numpy()
-        cand_idx = self._filter_conditionals(cand_idx, conditionals)
-        allowed = set(self.df.loc[cand_idx, name_col])
+        # every image with polygons annotated for the concept
+        annotated = [name for name, polygons in R.polygons.get(concept, {}).items() if polygons]
+        samples = self.df.index[self.df[name_col].isin(annotated)].to_numpy()
+        samples = self._filter_conditionals(samples, conditionals)
+        samples = np.random.default_rng(self.seed).permutation(samples)
 
-        names, orig, cf = [], [], []
-        for name, polys in annotated.items():
-            if not polys or name not in allowed:
-                continue
-            row_i = self.df.index[self.df[name_col] == name][0]
-            x_orig = transform(load_input(self.df, row_i, self.dataset_config))
-            image = np.array(Image.open(imgs_path / name).convert('RGB'))
-            edited = reg.img_result(image, name, concept)
-            names.append(name)
-            orig.append(x_orig)
-            cf.append(transform(Image.fromarray(edited)))
-        if not orig:
+        x_origs, x_cfs = self.counterfactuals(samples, concept, GTSRBSetup, R, self.test_size)
+        if not x_origs:
             return [], torch.empty(0), torch.empty(0)
-        return names, torch.stack(orig), torch.stack(cf)
+
+        names = self.df.loc[x_origs, name_col].tolist()
+        orig = torch.stack([transform(load_input(self.df, x, self.dataset_config)) for x in x_origs])
+        cf = torch.stack([transform(Image.fromarray(x_cf)) for x_cf in x_cfs])
+        return names, orig, cf
 
 
 
@@ -264,27 +283,20 @@ class CUBDataModule(GenericProbingDataModule):
         return train_pool, test_pool
 
     def get_counterfactual_pairs(self, concept, conditionals=None):
-        reg = CubInterventionRegistry()
+        R = CUBRealization(self.df)
         transform = self._transform('predict')
         load_input = self.dataset_config.load_input
         name_col = self.dataset_config.img_path_col
-        imgs_path = self.dataset_config.images_path
 
-        samples = self._cf_sample(concept, 1, conditionals)
-
-        names, orig, cf = [], [], []
-        for i in samples:
-            name = self.df[name_col].iloc[i]
-            image = np.array(Image.open(imgs_path / name).convert('RGB'))
-            edited = reg.img_result(image, name, concept)
-            if np.array_equal(edited, image):
-                continue
-            names.append(name)
-            orig.append(transform(load_input(self.df, i, self.dataset_config)))
-            cf.append(transform(Image.fromarray(edited)))
-        if not orig:
+        samples = self._cf_pool(concept, 1, conditionals)
+        x_origs, x_cfs = self.counterfactuals(samples, concept, CUBSetup, R, self.test_size)
+        if not x_origs:
             return [], torch.empty(0), torch.empty(0)
-        return names, torch.stack(orig), torch.stack(cf)
+
+        names = self.df.loc[x_origs, name_col].tolist()
+        orig = torch.stack([transform(load_input(self.df, x, self.dataset_config)) for x in x_origs])
+        cf = torch.stack([transform(Image.fromarray(x_cf)) for x_cf in x_cfs])
+        return names, orig, cf
 
 
 class AdultDataModule(GenericProbingDataModule):
@@ -295,22 +307,22 @@ class AdultDataModule(GenericProbingDataModule):
         return train_pool, test_pool
 
     def get_counterfactual_pairs(self, concept, conditionals=None):
-        reg = AdultInterventionRegistryTabular()
+        R = AdultRealization(self.df)
         transform = self.dataset_config.transform
 
-
         if concept == "c_investment_activity":
-            samples = self._cf_sample(concept, 1, conditionals)
+            samples = self._cf_pool(concept, 1, conditionals)
         else:
-            samples = self._cf_sample(concept, 0, conditionals)
+            samples = self._cf_pool(concept, 0, conditionals)
 
-        rows = self.df.loc[samples]
-        flipped = pd.DataFrame([reg.intervene(r, concept) for _, r in rows.iterrows()])
-        names = list(rows.index)
-        x_orig = torch.tensor(transform(rows))
-        x_cf = torch.tensor(transform(flipped))
-        return names, x_orig, x_cf
+        x_origs, x_cfs = self.counterfactuals(samples, concept, AdultSetup, R, self.test_size)
+        if not x_origs:
+            return [], torch.empty(0), torch.empty(0)
 
+        names = list(x_origs)
+        orig = torch.tensor(transform(self.df.loc[x_origs]))
+        cf = torch.tensor(transform(pd.DataFrame(x_cfs)))
+        return names, orig, cf
 
 
 class XTRAINSDataModule(GenericProbingDataModule):
@@ -322,26 +334,21 @@ class XTRAINSDataModule(GenericProbingDataModule):
         return idx[n_test:], idx[:n_test]
 
     def get_counterfactual_pairs(self, concept, conditionals=None):
-        reg = InterventionManagerXTRAINS()
-        intervention = reg.default_intervention(concept)
+        configs = read_configs(self.dataset_config.configs_path,
+                               datasets_path=str(DATASETS_PATH), as_dict=True)
+        R = XTRAINSRealization(self.df, configs)
         transform = self._transform('predict')
+        name_col = self.dataset_config.img_path_col
 
-        samples = self._cf_sample(concept, 1, conditionals)
-        names = self.df.loc[samples, self.dataset_config.img_path_col].tolist()
-        train_configs = read_configs(self.dataset_config.configs_path,
-                                     datasets_path=str(DATASETS_PATH), as_dict=True)
-        _configs = filter_configs(train_configs, names)
-
-        orig, cf = [], []
-        for name in names:
-            config = _configs[name]
-            img    = render_in_mem(copy.deepcopy(config))
-            img_cf = intervention.img_result(copy.deepcopy(config))
-            orig.append(transform(img))
-            cf.append(transform(img_cf))
-        if not orig:
+        samples = self._cf_pool(concept, 1, conditionals)
+        x_origs, x_cfs = self.counterfactuals(samples, concept, XTRAINSSetup, R, self.test_size)
+        if not x_origs:
             return [], torch.empty(0), torch.empty(0)
-        return names, torch.stack(orig), torch.stack(cf)
+
+        names = self.df.loc[x_origs, name_col].tolist()
+        orig = torch.stack([transform(render_in_mem(copy.deepcopy(R.config(x)))) for x in x_origs])
+        cf = torch.stack([transform(x_cf) for x_cf in x_cfs])
+        return names, orig, cf
 
 
 class CelebaDataModule(GenericProbingDataModule):
@@ -353,30 +360,25 @@ class CelebaDataModule(GenericProbingDataModule):
         return idx[n_test:], idx[:n_test]
 
     def get_counterfactual_pairs(self, concept, conditionals=None):
-        gen = AttGANModel(self.dataset_config.generator_model_path)
+        R = CelebaRealization(self.df, crop=170)
         transform = self._transform('predict')
         name_col = self.dataset_config.img_path_col
-        imgs_path = self.dataset_config.images_path
+        images_path = self.dataset_config.images_path
 
-        samples = self._cf_sample(concept, 0, conditionals)
+        # to solve the double cropping problem
+        cf_transform = transforms.Compose([
+            transforms.ToTensor(),
+            transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
+        ])
 
-        names, orig, cf = [], [], []
-        for i in samples:
-            name = self.df[name_col].iloc[i]
-            src = self.df.loc[i, gen.ATTRS].tolist()
-            path = imgs_path / name
-            cf_img = gen.img_result(path, src, concept)
-            names.append(name)
-            orig.append(transform(Image.open(path).convert('RGB')))
-
-            aux_transform = transforms.Compose([ # to solve the double cropping problem
-                transforms.ToTensor(),
-                transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
-            ])
-
-            cf.append(aux_transform(Image.fromarray((cf_img * 255).astype('uint8'))))
-        if not orig:
+        samples = self._cf_pool(concept, 0, conditionals)
+        x_origs, x_cfs = self.counterfactuals(samples, concept, CelebASetup, R, size=self.test_size)
+        if not x_origs:
             return [], torch.empty(0), torch.empty(0)
-        return names, torch.stack(orig), torch.stack(cf)
+
+        names = self.df.loc[x_origs, name_col].tolist()
+        orig = torch.stack([transform(Image.open(images_path / name).convert('RGB')) for name in names])
+        cf = torch.stack([cf_transform(Image.fromarray((x_cf * 255).astype('uint8'))) for x_cf in x_cfs])
+        return names, orig, cf
 
 
