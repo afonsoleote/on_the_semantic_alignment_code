@@ -75,7 +75,7 @@ if __name__ == '__main__':
     n_probes = 0
     for name, setup in SETUPS.items():
         labelings = consistent_labelings(setup)
-        print(f'===== {name} =====')
+        print(f'%%%%% {name} %%%%%')
         print(f'attributes ({len(setup.attributes)}): {", ".join(setup.attributes)}')
         print()
         for concept in setup.concepts:
