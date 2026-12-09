@@ -85,7 +85,7 @@ class GenericDataModule:
             return index
         sub = self.df.loc[index]
         mask = pd.Series(True, index=sub.index)
-        for value, column in conditionals:
+        for column, value in conditionals.items():
             mask &= (sub[column] == value)
         filtered = sub.index[mask.values].to_numpy()
         if len(filtered) == 0:
