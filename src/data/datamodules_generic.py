@@ -244,6 +244,30 @@ class GenericProbingDataModule(GenericDataModule):
         return names, x_acts, x_acts_cf
 
 ######## Dataset-specific datamodules ####
+class XTRAINSDataModule(GenericProbingDataModule):
+    def _base_pools(self):
+        idx = self.df.index.to_numpy()
+        rng = np.random.default_rng(self.seed)
+        idx = rng.permutation(idx)
+        n_test = int(0.2 * len(idx))
+        return idx[n_test:], idx[:n_test]
+
+    def get_counterfactual_pairs(self, concept, conditionals=None):
+        configs = read_configs(self.dataset_config.configs_path,
+                               datasets_path=str(DATASETS_PATH), as_dict=True)
+        R = XTRAINSRealization(self.df, configs)
+        transform = self._transform('predict')
+        name_col = self.dataset_config.img_path_col
+
+        samples = self._cf_pool(concept, 1, conditionals)
+        x_origs, x_cfs = self.counterfactuals(samples, concept, XTRAINSSetup, R, self.test_size)
+        if not x_origs:
+            return [], torch.empty(0), torch.empty(0)
+
+        names = self.df.loc[x_origs, name_col].tolist()
+        orig = torch.stack([transform(render_in_mem(copy.deepcopy(R.config(x)))) for x in x_origs])
+        cf = torch.stack([transform(x_cf) for x_cf in x_cfs])
+        return names, orig, cf
 
 class GTSRBDataModule(GenericProbingDataModule):
     def _base_pools(self):
@@ -274,7 +298,6 @@ class GTSRBDataModule(GenericProbingDataModule):
         return names, orig, cf
 
 
-
 class CUBDataModule(GenericProbingDataModule):
     def _base_pools(self):
         idx = self.df.index.to_numpy()
@@ -299,56 +322,9 @@ class CUBDataModule(GenericProbingDataModule):
         return names, orig, cf
 
 
-class AdultDataModule(GenericProbingDataModule):
-    def _base_pools(self):
-        idx = self.df.index.to_numpy()
-        train_pool = idx[self.df['split'] == 'train']
-        test_pool = idx[self.df['split'] == 'test']
-        return train_pool, test_pool
-
-    def get_counterfactual_pairs(self, concept, conditionals=None):
-        R = AdultRealization(self.df)
-        transform = self.dataset_config.transform
-
-        if concept == "has_gain" or concept == "has_loss":
-            samples = self._cf_pool(concept, 1, conditionals)
-        else:
-            samples = self._cf_pool(concept, 0, conditionals)
-
-        x_origs, x_cfs = self.counterfactuals(samples, concept, AdultSetup, R, self.test_size)
-        if not x_origs:
-            return [], torch.empty(0), torch.empty(0)
-
-        names = list(x_origs)
-        orig = torch.tensor(transform(self.df.loc[x_origs]))
-        cf = torch.tensor(transform(pd.DataFrame(x_cfs)))
-        return names, orig, cf
 
 
-class XTRAINSDataModule(GenericProbingDataModule):
-    def _base_pools(self):
-        idx = self.df.index.to_numpy()
-        rng = np.random.default_rng(self.seed)
-        idx = rng.permutation(idx)
-        n_test = int(0.2 * len(idx))
-        return idx[n_test:], idx[:n_test]
 
-    def get_counterfactual_pairs(self, concept, conditionals=None):
-        configs = read_configs(self.dataset_config.configs_path,
-                               datasets_path=str(DATASETS_PATH), as_dict=True)
-        R = XTRAINSRealization(self.df, configs)
-        transform = self._transform('predict')
-        name_col = self.dataset_config.img_path_col
-
-        samples = self._cf_pool(concept, 1, conditionals)
-        x_origs, x_cfs = self.counterfactuals(samples, concept, XTRAINSSetup, R, self.test_size)
-        if not x_origs:
-            return [], torch.empty(0), torch.empty(0)
-
-        names = self.df.loc[x_origs, name_col].tolist()
-        orig = torch.stack([transform(render_in_mem(copy.deepcopy(R.config(x)))) for x in x_origs])
-        cf = torch.stack([transform(x_cf) for x_cf in x_cfs])
-        return names, orig, cf
 
 
 class CelebaDataModule(GenericProbingDataModule):
@@ -381,4 +357,27 @@ class CelebaDataModule(GenericProbingDataModule):
         cf = torch.stack([cf_transform(Image.fromarray((x_cf * 255).astype('uint8'))) for x_cf in x_cfs])
         return names, orig, cf
 
+class AdultDataModule(GenericProbingDataModule):
+    def _base_pools(self):
+        idx = self.df.index.to_numpy()
+        train_pool = idx[self.df['split'] == 'train']
+        test_pool = idx[self.df['split'] == 'test']
+        return train_pool, test_pool
 
+    def get_counterfactual_pairs(self, concept, conditionals=None):
+        R = AdultRealization(self.df)
+        transform = self.dataset_config.transform
+
+        if concept == "has_gain" or concept == "has_loss":
+            samples = self._cf_pool(concept, 1, conditionals)
+        else:
+            samples = self._cf_pool(concept, 0, conditionals)
+
+        x_origs, x_cfs = self.counterfactuals(samples, concept, AdultSetup, R, self.test_size)
+        if not x_origs:
+            return [], torch.empty(0), torch.empty(0)
+
+        names = list(x_origs)
+        orig = torch.tensor(transform(self.df.loc[x_origs]))
+        cf = torch.tensor(transform(pd.DataFrame(x_cfs)))
+        return names, orig, cf
