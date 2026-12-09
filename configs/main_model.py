@@ -12,7 +12,6 @@ class MainModelConfig:
     path: Path
     concepts: list
     layers: list
-    protected: list
 
     def __str__(self):
         return self.id
@@ -29,9 +28,6 @@ TypeAConfig = MainModelConfig(
         "OpenRoofCar",
     ],
     layers=[f'{i}' for i in [20,23,30,33,36]],
-    protected=["PassengerCar", "FreightWagon", "ReinforcedCar",
-               "EmptyWagon", "PassengerLongWagon", "notLongWagon",
-               "notEmptyTrain"],
 )
 
 TypeBConfig = MainModelConfig(
@@ -46,9 +42,6 @@ TypeBConfig = MainModelConfig(
         "OpenRoofCar",
     ],
     layers=[f'{i}' for i in [20,23,30,33,]],
-    protected=["PassengerCar", "FreightWagon", "ReinforcedCar",
-               "EmptyWagon", "PassengerLongWagon", "notLongWagon",
-               "notEmptyTrain"],
 )
 
 
@@ -64,9 +57,6 @@ TypeCConfig = MainModelConfig(
         "OpenRoofCar",
     ],
     layers=[f'{i}' for i in [20,23,30,33,36,39]],
-    protected=["PassengerCar", "FreightWagon", "ReinforcedCar",
-               "EmptyWagon", "PassengerLongWagon", "notLongWagon",
-               "notEmptyTrain"],
 )
 
 
@@ -80,9 +70,6 @@ ClassIDConfig = MainModelConfig(
     layers=['features.1.conv.2', 'features.5.conv.3',
             'features.9.conv.3', 'features.13.conv.3',
             'features.17.conv.3',],
-    protected=['Symbol', 'Black_Symbol', 'Symbol_Speed80',
-                'Red_Ground', 'White_Ground', 'Black_Bar',
-                'Post',],
 )
 
 
@@ -94,9 +81,6 @@ SpeciesConfig = MainModelConfig(
               "attr_134","attr_148","attr_198" ,"attr_204",
               "attr_306" ,"attr_307"],
     layers=['layer4.0.bn3'],
-    protected = ["attr_4", "attr_5", "attr_104", "attr_112",
-                 "attr_134", "attr_148", "attr_198", "attr_204",
-                 "attr_226", "attr_306", "attr_307"],
 )
 
 
@@ -108,9 +92,6 @@ AttractiveConfig = MainModelConfig(
               'Brown_Hair', 'Black_Hair', 'Mustache',
               'Eyeglasses', 'Male', 'Bushy_Eyebrows',],
     layers=['layer4.0.bn2', 'layer4.1.bn2',],
-    protected=['Bald', 'Bangs', 'Blond_Hair',
-              'Brown_Hair', 'Black_Hair', 'Mustache',
-              'Eyeglasses', 'Male', 'Bushy_Eyebrows',],
 )
 
 
@@ -124,9 +105,4 @@ IncomeConfig = MainModelConfig(
         "c_prime_working", "c_odd_age",
     ],
     layers=[f'{i}' for i in [0, 3]],
-    protected=[
-        "c_advanced_credential", "c_married_man",
-        "c_demographic_majority", "c_investment_activity",
-        "c_prime_working", "c_odd_age",
-    ],
 )

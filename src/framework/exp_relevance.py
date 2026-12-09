@@ -11,14 +11,6 @@ SETUPS = {
     'Adult': AdultSetup,
 }
 
-MODELS = {
-    'XTRAINS': ['fA', 'fB', 'fC'],
-    'GTSRB': ['fGTSRB'],
-    'CUB': ['fCUB'],
-    'CelebA': ['fCelebA'],
-    'Adult': ['fAdult'],
-}
-
 
 def consistent_labelings(setup):
     labelings = []
@@ -125,6 +117,5 @@ if __name__ == '__main__':
             print(f'g_{concept}   ({concept} ↔ {formula_string(phi)})')
             print(f'  query ({n_atoms}):  {query_string(concept, dependence, independence)}')
             print()
-            n_probes += len(MODELS[name])
         print()
     print(f'{n_probes} probes')

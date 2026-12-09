@@ -36,7 +36,6 @@ class DatasetConfig:
         return self.id
 
 
-# configuration for the Explainable Abstract Trains (XTRAINS) dataset
 XTRAINSConfig = DatasetConfig(
     id='xtrains',
     img_path_col='image_id',

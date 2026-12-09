@@ -3,6 +3,7 @@ import random
 
 from configs.dataset import XTRAINSConfig
 from configs.experimental_setup import XTRAINSSetup
+from src.data.dataframe_data_handling import filter_conditionals
 from src.framework.realization_cf import Realization
 from src.generation.xtrains.config_generator import gen_cargo_settings
 from src.generation.xtrains.utils import render_in_mem
@@ -222,11 +223,13 @@ if __name__ == '__main__':
     exp_setup = XTRAINSSetup
 
     attr = 'circle_cargo'
+    # conditionals = {'empty_cargo': 1, 'freight_cargo': 0}
+    conditionals = {'reinforced_car': 1}
 
     K = exp_setup.K
     R = XTRAINSRealization(df)
 
-    for x in [x for x in df[df[attr] == 1].index]:
+    for x in filter_conditionals(df, df.index[df[attr] == 1], conditionals):
         V = labeling(df, x, exp_setup.attributes)
         x_cf = counterfactual_intervention(x, V, attr, K, R, seed=x)
         if x_cf is None:

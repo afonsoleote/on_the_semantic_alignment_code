@@ -96,3 +96,16 @@ def balanced_sample(dm, pool_idx, size):
               f'{min(len(m) for m in members)}, returning {per * len(members)} pos/neg')
 
     return np.array(picked)
+
+def filter_conditionals(df, index, conditionals):
+    """Rows of index where every column in conditionals has its value, e.g. {'attr_1': 1}."""
+    if not conditionals:
+        return index
+    sub = df.loc[index]
+    mask = pd.Series(True, index=sub.index)
+    for column, value in conditionals.items():
+        mask &= (sub[column] == value)
+    filtered = sub.index[mask.values].to_numpy()
+    if len(filtered) == 0:
+        raise ValueError(f"No samples satisfy conditionals: {conditionals}")
+    return filtered

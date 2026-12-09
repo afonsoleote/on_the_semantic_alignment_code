@@ -9,7 +9,7 @@ from torch.utils.data import DataLoader
 from torchvision import transforms
 
 from configs.experimental_setup import GTSRBSetup, CUBSetup, AdultSetup, XTRAINSSetup, CelebASetup
-from src.data.dataframe_data_handling import balanced_sample
+from src.data.dataframe_data_handling import balanced_sample, filter_conditionals
 from src.data.datasets import GenericDataset
 from src.framework.counterfactual_intervention import labeling, counterfactual_intervention
 from src.generation.adult.realization import AdultRealization
@@ -17,7 +17,7 @@ from src.generation.celeba.realization import CelebaRealization
 from src.generation.cub.realization import CUBRealization
 from src.generation.gtsrb.realization import GTSRBRealization
 from src.generation.xtrains.realization import XTRAINSRealization
-from src.generation.xtrains.utils import filter_configs, render_in_mem
+from src.generation.xtrains.utils import render_in_mem
 from src.probing.activations_extractor import ActivationsExtractor
 from src.utils.common_paths import DATASETS_PATH
 from src.utils.nn_utils.checkpoint_utils import load_model
@@ -80,37 +80,6 @@ class GenericDataModule:
             return t['fit'] if stage in ('fit', 'train', 'trainval') else t['predict']
         return t
 
-    def _filter_conditionals(self, index, conditionals):
-        if not conditionals:
-            return index
-        sub = self.df.loc[index]
-        mask = pd.Series(True, index=sub.index)
-        for column, value in conditionals.items():
-            mask &= (sub[column] == value)
-        filtered = sub.index[mask.values].to_numpy()
-        if len(filtered) == 0:
-            raise ValueError(f"No samples satisfy conditionals: {conditionals}")
-        return filtered
-
-    def _cf_sample(self, attr, mode=None, conditionals=None):
-        rng = np.random.default_rng(self.seed)
-        idx = self._filter_conditionals(self.df.index.to_numpy(), conditionals)
-        sub = self.df.loc[idx]
-        size = int(self.test_size) # / 2)
-
-        if mode is not None:
-            pool = sub.index[sub[attr] == mode].to_numpy()
-            if size >= len(pool):
-                return pool
-            return rng.choice(pool, size=size, replace=False)
-
-        pos = sub.index[sub[attr] == 1].to_numpy()
-        neg = sub.index[sub[attr] == 0].to_numpy()
-        per = min(size // 2, len(pos), len(neg))
-        pos_sel = rng.choice(pos, size=per, replace=False)
-        neg_sel = rng.choice(neg, size=per, replace=False)
-        return np.concatenate([pos_sel, neg_sel])
-
 
     def get_dataset(self, stage, index_split=None):
         temp_df = self.df if index_split is None else self.df.loc[index_split]
@@ -166,7 +135,7 @@ class GenericDataModule:
     def _cf_pool(self, attr, mode, conditionals=None):
         rng = np.random.default_rng(self.seed)
         _, test_pool = self._base_pools()
-        idx = self._filter_conditionals(test_pool, conditionals)
+        idx = filter_conditionals(self.df, test_pool, conditionals)
         sub = self.df.loc[idx]
         pool = sub.index[sub[attr] == mode].to_numpy()
         return rng.permutation(pool)
