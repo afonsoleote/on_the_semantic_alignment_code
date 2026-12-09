@@ -47,6 +47,28 @@ def independence_attributes(concept, setup, labelings, S=SymbolicCF()):
             result.append(a)
     return result
 
+def dependence_atoms(phi):
+    kind = type(phi).__name__
+    if kind == 'Atom':
+        return [(phi.name, {})]
+
+    atoms = []
+    for part in phi.fs:
+        condition = {}
+        for other in phi.fs:
+            if other is part:
+                continue
+            value = kind == 'And'
+            if type(other).__name__ == 'Not':
+                condition[other.f.name] = not value
+            else:
+                condition[other.name] = value
+        if type(part).__name__ == 'Not':
+            atoms.append((part.f.name, condition))
+        else:
+            atoms.append((part.name, condition))
+    return atoms
+
 
 def formula_string(formula):
     kind = type(formula).__name__
@@ -65,9 +87,26 @@ def formula_string(formula):
     raise ValueError(kind)
 
 
-def query_string(concept, independence):
+def condition_string(condition):
+    literals = []
+    for b, value in condition.items():
+        if value:
+            literals.append(b)
+        else:
+            literals.append('¬' + b)
+    return ', '.join(literals)
+
+
+def query_string(concept, dependence, independence):
     g = 'g_' + concept
-    atoms = [f'¬({g} ⊥⊥ a_{concept})'] + [f'({g} ⊥⊥ {a})' for a in independence]
+    atoms = []
+    for a, condition in dependence:
+        if condition:
+            atoms.append(f'¬({g} ⊥⊥ {a} | {condition_string(condition)})')
+        else:
+            atoms.append(f'¬({g} ⊥⊥ {a})')
+    for a in independence:
+        atoms.append(f'({g} ⊥⊥ {a})')
     return ' ∧ '.join(atoms)
 
 
@@ -79,10 +118,13 @@ if __name__ == '__main__':
         print(f'attributes ({len(setup.attributes)}): {", ".join(setup.attributes)}')
         print()
         for concept in setup.concepts:
+            phi = setup.concepts[concept]
+            dependence = dependence_atoms(phi)
             independence = independence_attributes(concept, setup, labelings)
-            n_atoms = 1 + len(independence)
-            print(f'g_{concept}   (a_{concept} ↔ {formula_string(setup.concepts[concept])})')
-            print(f'  query ({n_atoms}):  {query_string(concept, independence)}')
+            n_atoms = len(dependence) + len(independence)
+            print(f'g_{concept}   ({concept} ↔ {formula_string(phi)})')
+            print(f'  query ({n_atoms}):  {query_string(concept, dependence, independence)}')
             print()
             n_probes += len(MODELS[name])
         print()
+    print(f'{n_probes} probes')

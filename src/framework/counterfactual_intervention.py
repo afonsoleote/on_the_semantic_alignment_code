@@ -9,12 +9,17 @@ def counterfactual_intervention(x, V, a, K, R, S=SymbolicCF(), seed=0):
         K:    background knowledge, a list of formulas
         R:    realization of the dataset
         S:    symbolic counterfactual function
-    Returns: x¬a, the counterfactual input, or None if R cannot realize V¬a for x.
+    Returns: x_cf, the counterfactual input.
     """
 
-    V_cf = S(V, a, K, seed)
+    # counterfactual symbolic function
+    V_cf = S(V, a, K, seed=0)
+
+    # counterfactual realization function
     x_cf = R(x, V, V_cf)
+
     return x_cf
+
+
 def labeling(df, x, attributes):
-    """V(x): the attribute values of x in D."""
     return {a: bool(df.loc[x, a]) for a in attributes}

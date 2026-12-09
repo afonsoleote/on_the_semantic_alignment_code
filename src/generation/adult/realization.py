@@ -1,5 +1,3 @@
-import pandas as pd
-
 from configs.dataset import AdultConfig
 from configs.experimental_setup import AdultSetup
 from src.framework.realization_cf import Realization
@@ -62,26 +60,30 @@ if __name__ == '__main__':
     import pandas as pd
 
     from src.framework.counterfactual_intervention import counterfactual_intervention, labeling
-    from src.utils.common_paths import ADULT_CSV_PATH
 
-    CONCEPT = 'c_demographic_majority'
-
-    df = pd.read_csv(ADULT_CSV_PATH)
+    df = pd.read_csv(AdultConfig.labels_path)
     exp_setup = AdultSetup
-    K = exp_setup.knowledge(CONCEPT)
-    f = exp_setup.concepts[CONCEPT]
 
+    attr = "has_gain"
+
+    K = exp_setup.K
     R = AdultRealization(df)
-    xs = [x for x in df.index if f.eval(labeling(df, x, exp_setup.attributes)) == False][:10]
-    for x in xs:
-        V = exp_setup.extend(labeling(df, x, exp_setup.attributes), CONCEPT)
 
-        x_cf = counterfactual_intervention(x, V, CONCEPT, K, R)
-        print(f'concept {CONCEPT}, value before: {f.eval(V)}')
+    for x in df.index[df[attr] == 1][:10]:
+        V = labeling(df, x, exp_setup.attributes)
+        x_cf = counterfactual_intervention(x, V, attr, K, R)
         if x_cf is None:
-            print('not realizable for this row')
-        else:
-            for feature in ENCODINGS.keys() | {'age', 'education-num', 'hours-per-week',
-                                               'capital-gain', 'capital-loss'}:
-                if df.loc[x, feature] != x_cf[feature]:
-                    print(f'  {feature}: {df.loc[x, feature]} -> {x_cf[feature]}')
+            continue
+        print(f'{attr}, row {x}')
+        for feature in ENCODINGS.keys() | {'age', 'education-num', 'hours-per-week',
+                                           'capital-gain', 'capital-loss'}:
+            before, after = df.loc[x, feature], x_cf[feature]
+            if before != after:
+                if feature in ENCODINGS:
+                    before, after = df.loc[x, feature], x_cf[feature]
+                    if before != after:
+                        if feature in ENCODINGS:
+                            names = ENCODINGS[feature]
+                            print(f'  {feature}: {before} ({names[int(before)]}) -> {after} ({names[int(after)]})')
+                        else:
+                            print(f'  {feature}: {before} -> {after}')

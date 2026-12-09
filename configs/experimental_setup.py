@@ -9,44 +9,34 @@ class Setup:
     K: list
     concepts: dict
 
-    def knowledge(self, target):
-        if target in self.concepts:
-            return self.K + [Iff(Atom(target), self.concepts[target])]
-        return self.K
-
-    def extend(self, V, target):
-        V = dict(V)
-        if target in self.concepts:
-            V[target] = self.concepts[target].eval(V)
-        return V
-
 XTRAINSSetup = Setup(
-    attributes=['passenger_car', 'freight_wagon', 'empty_wagon', 'reinforced_car',
-                'open_roof_car', 'long_wagon', 'short_wagon', 'passenger_long_wagon',
-                'two_passenger_cars', 'two_long_wagons', 'two_freight_wagons', 'three_wagons'],
+    attributes=['circle_cargo', 'freight_cargo', 'empty_cargo', 'non_empty_cargo',
+                'reinforced_car', 'open_roof', 'long_wagon', 'short_wagon', 'circle_long_wagon',
+                'two_circle_cargos', 'two_long_wagons', 'two_freight_cargos',
+                'three_wagons'],
     K=[
-        Or(Atom('passenger_car'), Atom('freight_wagon'), Atom('empty_wagon')),
+        Or(Atom('circle_cargo'), Atom('freight_cargo'), Atom('empty_cargo')),
         Or(Atom('long_wagon'), Atom('short_wagon')),
         Implies(Atom('two_long_wagons'), Atom('long_wagon')),
-        Implies(Atom('two_passenger_cars'), Atom('passenger_car')),
-        Implies(Atom('two_freight_wagons'), Atom('freight_wagon')),
-        Implies(Atom('passenger_long_wagon'), And(Atom('passenger_car'), Atom('long_wagon'))),
+        Implies(Atom('two_circle_cargos'), Atom('circle_cargo')),
+        Implies(Atom('two_freight_cargos'), Atom('freight_cargo')),
+        Implies(Atom('circle_long_wagon'), And(Atom('circle_cargo'), Atom('long_wagon'))),
+        Iff(Atom('non_empty_cargo'), Or(Atom('circle_cargo'), Atom('freight_cargo'))),
     ],
+
     concepts={
-        'FreightWagon': Atom('freight_wagon'),
-        'WarTrain': And(Atom('passenger_car'), Atom('reinforced_car')),
-        'EmptyTrain': And(Atom('empty_wagon'), Not(Atom('passenger_car')),
-                          Not(Atom('freight_wagon'))),
-        # 'PassengerCar': Atom('passenger_car'),
+        'FreightWagon': Atom('freight_cargo'),
+        'WarTrain': And(Atom('circle_cargo'), Atom('reinforced_car')),
+        'EmptyTrain': And(Atom('empty_cargo'), Not(Atom('non_empty_cargo'))),
+        'PassengerCar': Atom('circle_cargo'),
         'ReinforcedCar': Atom('reinforced_car'),
-        'PassengerTrain': Or(Atom('passenger_long_wagon'), Atom('two_passenger_cars')),
+        'PassengerTrain': Or(Atom('circle_long_wagon'), Atom('two_circle_cargos')),
         'LongTrain': Or(Atom('two_long_wagons'), Atom('three_wagons')),
-        'FreightTrain': Atom('two_freight_wagons'),
+        'FreightTrain': Atom('two_freight_cargos'),
         'LongWagon': Atom('long_wagon'),
-        'RuralTrain': And(Atom('empty_wagon'), Or(Atom('passenger_car'), Atom('freight_wagon')),
-                          Atom('short_wagon')),
-        'MixedTrain': And(Atom('empty_wagon'), Atom('freight_wagon'), Atom('passenger_car')),
-        'OpenRoofCar': Atom('open_roof_car'),
+        'RuralTrain': And(Atom('empty_cargo'), Atom('non_empty_cargo'), Atom('short_wagon')),
+        'MixedTrain': And(Atom('empty_cargo'), Atom('freight_cargo'), Atom('circle_cargo')),
+        'OpenRoofCar': Atom('open_roof'),
     },
 )
 

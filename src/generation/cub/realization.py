@@ -101,17 +101,18 @@ if __name__ == '__main__':
     import matplotlib.pyplot as plt
 
     from src.framework.counterfactual_intervention import counterfactual_intervention, labeling
-    from src.utils.common_paths import CUB_CSV_PATH
 
-    ATTRIBUTE = 'attr_204'
-
-    df = pd.read_csv(CUB_CSV_PATH)
+    df = pd.read_csv(CUBConfig.labels_path)
     exp_setup = CUBSetup
-    K = exp_setup.knowledge(ATTRIBUTE)
-    R = CUBRealization()
-    for x in df.index[df[ATTRIBUTE] == 1]:
-        V = exp_setup.extend(labeling(df, x, exp_setup.attributes), ATTRIBUTE)
-        x_cf = counterfactual_intervention(x, V, ATTRIBUTE, K, R)
+
+    attr = 'attr_4'
+
+    K = exp_setup.K
+    R = CUBRealization(df)
+
+    for x in df.index[df[attr] == 1]:
+        V = labeling(df, x, exp_setup.attributes)
+        x_cf = counterfactual_intervention(x, V, attr, K, R)
         if x_cf is None:
             continue
         fig, ax = plt.subplots(1, 2, figsize=(8, 4))
@@ -121,5 +122,5 @@ if __name__ == '__main__':
         ax[1].set_title('after')
         for axis in ax:
             axis.axis('off')
-        fig.suptitle(f'{ATTRIBUTE}, {df.loc[x, R.name_col]}')
+        fig.suptitle(f'{attr}, {df.loc[x, R.name_col]}')
         plt.show()

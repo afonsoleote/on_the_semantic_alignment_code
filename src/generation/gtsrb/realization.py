@@ -56,16 +56,17 @@ if __name__ == '__main__':
 
     from src.framework.counterfactual_intervention import counterfactual_intervention, labeling
 
-    ATTRIBUTE = 'Symbol'
-
     df = pd.read_csv(GTSRBConfig.labels_path)
     exp_setup = GTSRBSetup
-    K = exp_setup.knowledge(ATTRIBUTE)
-    R = GTSRBRealization()
 
-    for x in df.index[df[ATTRIBUTE] == 1]:
-        V = exp_setup.extend(labeling(df, x, exp_setup.attributes), ATTRIBUTE)
-        x_cf = counterfactual_intervention(x, V, ATTRIBUTE, K, R)
+    attr = 'Symbol'
+
+    K = exp_setup.K
+    R = GTSRBRealization(df)
+
+    for x in df.index[df[attr] == 1]:
+        V = labeling(df, x, exp_setup.attributes)
+        x_cf = counterfactual_intervention(x, V, attr, K, R)
         if x_cf is None:
             continue
         fig, ax = plt.subplots(1, 2, figsize=(8, 4))
@@ -75,5 +76,5 @@ if __name__ == '__main__':
         ax[1].set_title('after')
         for axis in ax:
             axis.axis('off')
-        fig.suptitle(f'{ATTRIBUTE}, {df.loc[x, R.name_col]}')
+        fig.suptitle(f'{attr}, {df.loc[x, R.name_col]}')
         plt.show()

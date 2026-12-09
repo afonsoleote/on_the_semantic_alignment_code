@@ -52,23 +52,26 @@ if __name__ == '__main__':
     import pandas as pd
 
     from src.framework.counterfactual_intervention import counterfactual_intervention, labeling
-    from src.utils.common_paths import CELEBA_CSV_PATH
 
-    ATTRIBUTE = 'Blond_Hair'
-
-    df = pd.read_csv(CELEBA_CSV_PATH)
+    df = pd.read_csv(CelebaConfig.labels_path)
     exp_setup = CelebASetup
-    K = exp_setup.knowledge(ATTRIBUTE)
+
+    attr = 'Bangs'
+
+    K = exp_setup.K
     R = CelebaRealization(df, crop=190)
 
-    for x in df.index[df[ATTRIBUTE] == 0][:10]:
-        V = exp_setup.extend(labeling(df, x, exp_setup.attributes), ATTRIBUTE)
-        x_cf = counterfactual_intervention(x, V, ATTRIBUTE, K, R)
+    for x in df.index[df[attr] == 0]:
+        V = labeling(df, x, exp_setup.attributes)
+        x_cf = counterfactual_intervention(x, V, attr, K, R)
+        if x_cf is None:
+            continue
         fig, ax = plt.subplots(1, 2, figsize=(8, 4))
         ax[0].imshow(R.image(x))
         ax[0].set_title('before')
         ax[1].imshow(x_cf)
-        ax[1].set_title(f'after: {ATTRIBUTE}')
+        ax[1].set_title('after')
         for axis in ax:
             axis.axis('off')
+        fig.suptitle(f'{attr}, {df.loc[x, R.name_col]}')
         plt.show()

@@ -6,6 +6,8 @@ from configs.experimental_setup import XTRAINSSetup
 from src.framework.realization_cf import Realization
 from src.generation.xtrains.config_generator import gen_cargo_settings
 from src.generation.xtrains.utils import render_in_mem
+from src.utils.common_paths import DATASETS_PATH
+from src.utils.pickle import read_configs
 
 VALUES = {
     'cargo_type': ['none', 'ssquare', 'msquare', 'circle', 'triangle', 'invtriangle', 'diamond', 'hexagon'],
@@ -43,24 +45,28 @@ def short(car):
     return car['width'] != 1.42
 
 
-def passenger_long(car):
+def circle_long(car):
     return circle(car) and long(car)
 
 
+def non_empty(car):
+    return car['cargo_type'] != 'none'
+
 VALUATIONS = {
-    'passenger_car': (circle, 1),
-    'freight_wagon': (freight, 1),
-    'empty_wagon': (empty, 1),
+    'circle_cargo': (circle, 1),
+    'freight_cargo': (freight, 1),
+    'empty_cargo': (empty, 1),
+    'non_empty_cargo': (non_empty, 1),
     'reinforced_car': (reinforced, 1),
-    'open_roof_car': (open_roof, 1),
+    'open_roof': (open_roof, 1),
     'long_wagon': (long, 1),
     'short_wagon': (short, 1),
-    'passenger_long_wagon': (passenger_long, 1),
-    'two_passenger_cars': (circle, 2),
+    'circle_long_wagon': (circle_long, 1),
+    'two_circle_cargos': (circle, 2),
     'two_long_wagons': (long, 2),
-    'two_freight_wagons': (freight, 2),
+    'two_freight_cargos': (freight, 2),
+    'three_wagons': (lambda car: True, 3),
 }
-
 
 def valuation(cfg):
     cars = [car for _, car in cfg['cars']]
@@ -188,9 +194,10 @@ class XTRAINSRealization(Realization):
 
                 # check if the amount of modifications is enough for the predicate to flip
                 done = True
-                for a, value in changes:
-                    if realized[a] != value:
+                for a, value in changes: # for a in Vcf:
+                    if realized[a] != value: # if realized[a] != Vcf[a]:
                         done = False
+
                 if done:
                     solutions.append(new)
             if solutions:
@@ -203,31 +210,42 @@ class XTRAINSRealization(Realization):
             return None
         return self.render(new)
 
+def realization_rate(df, setup, R, attr, n=1000):
+    """How many of the first n samples with attr = 1 can be realized."""
+    from src.framework.symbolic_cf import SymbolicCF
+    from src.framework.counterfactual_intervention import labeling
+    S = SymbolicCF()
+    xs = list(df.index[df[attr] == 1][:n])
+    realized = 0
+    for x in xs:
+        V = labeling(df, x, setup.attributes)
+        Vcf = S(V, attr, setup.K, seed=x)
+        if R.edited_config(x, V, Vcf) is not None:
+            realized += 1
+    return realized, len(xs)
 
 if __name__ == '__main__':
     import copy
 
     import matplotlib.pyplot as plt
     import pandas as pd
-
     from src.framework.counterfactual_intervention import counterfactual_intervention, labeling
-    from src.utils.common_paths import DATASETS_PATH
-    from src.utils.pickle import read_configs
-
-    CONCEPT = 'ReinforcedCar'
-
-    exp_setup = XTRAINSSetup
-    K = exp_setup.knowledge(CONCEPT)
 
     df = pd.read_csv(XTRAINSConfig.labels_path)
+    exp_setup = XTRAINSSetup
 
+    attr = 'two_circle_cargos'
+
+    K = exp_setup.K
     R = XTRAINSRealization(df)
-    phi = exp_setup.concepts[CONCEPT]
-    _df = df[df[CONCEPT] == 1]
-    xs = [x for x in _df.index ][:1000]
-    for x in xs:
-        V = exp_setup.extend(labeling(df, x, exp_setup.attributes), CONCEPT)
-        x_cf = counterfactual_intervention(x, V, CONCEPT, K, R, seed=x)
+
+    for attr in exp_setup.attributes:
+        realized, total = realization_rate(df, exp_setup, R, attr)
+        print(f'{attr:20s} {realized:5d} / {total:5d}')
+
+    for x in [x for x in df[df[attr] == 1].index]:
+        V = labeling(df, x, exp_setup.attributes)
+        x_cf = counterfactual_intervention(x, V, attr, K, R, seed=x)
         if x_cf is None:
             continue
         fig, ax = plt.subplots(1, 2, figsize=(8, 4))
@@ -237,5 +255,5 @@ if __name__ == '__main__':
         ax[1].set_title('after')
         for axis in ax:
             axis.axis('off')
-        fig.suptitle(f'{CONCEPT}, {df.loc[x, R.name_col]}')
+        fig.suptitle(f'{attr}, {df.loc[x, R.name_col]}')
         plt.show()

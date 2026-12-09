@@ -310,7 +310,7 @@ class AdultDataModule(GenericProbingDataModule):
         R = AdultRealization(self.df)
         transform = self.dataset_config.transform
 
-        if concept == "c_investment_activity":
+        if concept == "has_gain" or concept == "has_loss":
             samples = self._cf_pool(concept, 1, conditionals)
         else:
             samples = self._cf_pool(concept, 0, conditionals)
