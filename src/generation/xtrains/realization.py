@@ -210,19 +210,6 @@ class XTRAINSRealization(Realization):
             return None
         return self.render(new)
 
-def realization_rate(df, setup, R, attr, n=1000):
-    """How many of the first n samples with attr = 1 can be realized."""
-    from src.framework.symbolic_cf import SymbolicCF
-    from src.framework.counterfactual_intervention import labeling
-    S = SymbolicCF()
-    xs = list(df.index[df[attr] == 1][:n])
-    realized = 0
-    for x in xs:
-        V = labeling(df, x, setup.attributes)
-        Vcf = S(V, attr, setup.K, seed=x)
-        if R.edited_config(x, V, Vcf) is not None:
-            realized += 1
-    return realized, len(xs)
 
 if __name__ == '__main__':
     import copy
@@ -234,14 +221,10 @@ if __name__ == '__main__':
     df = pd.read_csv(XTRAINSConfig.labels_path)
     exp_setup = XTRAINSSetup
 
-    attr = 'two_circle_cargos'
+    attr = 'circle_cargo'
 
     K = exp_setup.K
     R = XTRAINSRealization(df)
-
-    for attr in exp_setup.attributes:
-        realized, total = realization_rate(df, exp_setup, R, attr)
-        print(f'{attr:20s} {realized:5d} / {total:5d}')
 
     for x in [x for x in df[df[attr] == 1].index]:
         V = labeling(df, x, exp_setup.attributes)
