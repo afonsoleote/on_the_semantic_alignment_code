@@ -134,8 +134,9 @@ class GenericDataModule:
 
     def _cf_pool(self, attr, mode, conditionals=None):
         rng = np.random.default_rng(self.seed)
-        _, test_pool = self._base_pools()
+        train_pool, test_pool = self._base_pools()
         idx = filter_conditionals(self.df, test_pool, conditionals)
+        # idx = filter_conditionals(self.df, self.test, conditionals)
         sub = self.df.loc[idx]
         pool = sub.index[sub[attr] == mode].to_numpy()
         return rng.permutation(pool)
@@ -253,7 +254,7 @@ class GTSRBDataModule(GenericProbingDataModule):
         # every image with polygons annotated for the attr
         annotated = [name for name, polygons in R.polygons.get(attr, {}).items() if polygons]
         samples = self.df.index[self.df[name_col].isin(annotated)].to_numpy()
-        samples = self._filter_conditionals(samples, conditionals)
+        samples = filter_conditionals(self.df, samples, conditionals)
         samples = np.random.default_rng(self.seed).permutation(samples)
 
         x_origs, x_cfs = self.counterfactuals(samples, attr, GTSRBSetup, R, self.test_size)

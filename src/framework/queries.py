@@ -101,6 +101,39 @@ def query_string(concept, dependence, independence):
         atoms.append(f'({g} ⊥⊥ {a})')
     return ' ∧ '.join(atoms)
 
+def atom_string(concept, relation, attribute, conditionals):
+    text = f'g_{concept} ⊥⊥ {attribute}'
+    if conditionals:
+        parts = []
+        for a in conditionals:
+            if conditionals[a] == 1:
+                parts.append(a)
+            else:
+                parts.append('¬' + a)
+        text += ' | ' + ', '.join(parts)
+    if relation == 'dependence':
+        return f'¬({text})'
+    return f'({text})'
+
+
+def query_atoms(setup):
+    labelings = consistent_labelings(setup)
+    queries = {}
+    for concept in setup.concepts:
+        atoms = []
+        for attribute, condition in dependence_atoms(setup.concepts[concept]):
+            conditionals = {}
+            for a in condition:
+                conditionals[a] = int(condition[a])
+            atoms.append({'relation': 'dependence', 'attribute': attribute, 'conditionals': conditionals})
+        for attribute in independence_attributes(concept, setup, labelings):
+            atoms.append({'relation': 'independence', 'attribute': attribute, 'conditionals': {}})
+        for atom in atoms:
+            atom['atom'] = atom_string(concept, atom['relation'], atom['attribute'], atom['conditionals'])
+        queries[concept] = atoms
+    return queries
+
+
 
 if __name__ == '__main__':
     n_probes = 0
@@ -114,7 +147,7 @@ if __name__ == '__main__':
             dependence = dependence_atoms(phi)
             independence = independence_attributes(concept, setup, labelings)
             n_atoms = len(dependence) + len(independence)
-            print(f'g_{concept}   ({concept} ↔ {formula_string(phi)})')
+            print(f'g_{concept}   ({concept} := {formula_string(phi)})')
             print(f'  query ({n_atoms}):  {query_string(concept, dependence, independence)}')
             print()
         print()
