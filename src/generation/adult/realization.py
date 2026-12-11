@@ -28,18 +28,18 @@ CODE = {c: {n: i for i, n in enumerate(names)} for c, names in ENCODINGS.items()
 
 class AdultRealization(Realization):
     EDITS = {
-        ('white', True): ('race', CODE['race']['White']),
-        ('us_native', True): ('native-country', CODE['native-country']['United-States']),
-        ('educ_ge13', True): ('education-num', 13),
-        ('prof_or_exec', True): ('occupation', CODE['occupation']['Prof-specialty']),
-        ('married_civ', True): ('marital-status', CODE['marital-status']['Married-civ-spouse']),
-        ('husband', True): ('relationship', CODE['relationship']['Husband']),
-        ('male', True): ('sex', CODE['sex']['Male']),
-        ('age_odd', True): ('age', None),
-        ('age_30_55', True): ('age', 45),
-        ('hours_ge45', True): ('hours-per-week', 50),
-        ('has_gain', False): ('capital-gain', 0),
-        ('has_loss', False): ('capital-loss', 0),
+        ('white', True): {'race': CODE['race']['White']},
+        ('us_native', True): {'native-country': CODE['native-country']['United-States']},
+        ('educ_ge13', True): {'education-num': 13},
+        ('prof_or_exec', True): {'occupation': CODE['occupation']['Prof-specialty']},
+        ('husband', True): {'relationship': CODE['relationship']['Husband'],
+                            'marital-status': CODE['marital-status']['Married-civ-spouse']},
+        ('male', True): {'sex': CODE['sex']['Male']},
+        ('age_odd', True): {'age': None},
+        ('age_30_55', True): {'age': 45},
+        ('hours_ge45', True): {'hours-per-week': 50},
+        ('has_gain', False): {'capital-gain': 0},
+        ('has_loss', False): {'capital-loss': 0},
     }
 
     def __init__(self, df=None, setup=AdultSetup):
@@ -51,8 +51,8 @@ class AdultRealization(Realization):
         for a, value in self.changes(V, Vcf):
             if (a, value) not in self.EDITS:
                 return None
-            feature, new = self.EDITS[(a, value)]
-            row[feature] = row[feature] + 1 if new is None else new
+            for feature, new in self.EDITS[(a, value)].items():
+                row[feature] = row[feature] + 1 if new is None else new
         return row
 
 

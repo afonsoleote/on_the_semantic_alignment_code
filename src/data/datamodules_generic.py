@@ -132,13 +132,16 @@ class GenericDataModule:
         Depends on the realization function of each dataset"""
         raise NotImplementedError
 
-    def _cf_pool(self, attr, mode, conditionals=None):
+    def _cf_pool(self, attr, mode=None, conditionals=None):
         rng = np.random.default_rng(self.seed)
         train_pool, test_pool = self._base_pools()
         idx = filter_conditionals(self.df, test_pool, conditionals)
         # idx = filter_conditionals(self.df, self.test, conditionals)
-        sub = self.df.loc[idx]
-        pool = sub.index[sub[attr] == mode].to_numpy()
+        if mode is None:
+            pool = np.asarray(idx)
+        else:
+            sub = self.df.loc[idx]
+            pool = sub.index[sub[attr] == mode].to_numpy()
         return rng.permutation(pool)
 
     def counterfactuals(self, samples, attr, setup, R, size=None):

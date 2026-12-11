@@ -2,7 +2,7 @@ class Realization:
     attributes = []
 
     def changes(self, V, Vcf):
-        return [(a, Vcf[a]) for a in self.attributes if V[a] != Vcf[a]]
+        return [(a, Vcf[a]) for a in V if V[a] != Vcf[a]]
 
     def realize(self, x, V, Vcf):
         raise NotImplementedError

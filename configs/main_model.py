@@ -100,7 +100,7 @@ IncomeConfig = MainModelConfig(
     dataset_id='adult',
     path=MAIN_NNS_PATH / "Adult_income.pth",
     concepts=[
-        "c_advanced_credential", "c_married_man",
+        "c_advanced_credential", "c_husband",
         "c_demographic_majority", "c_investment_activity",
         "c_prime_working", "c_odd_age",
     ],

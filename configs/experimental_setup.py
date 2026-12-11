@@ -116,9 +116,8 @@ CUBSetup = Setup(
 )
 
 CelebASetup = Setup(
-    attributes=['Bald', 'Bangs', 'Black_Hair', 'Blond_Hair', 'Brown_Hair', 'Bushy_Eyebrows',
-                'Eyeglasses', 'Male', 'Mouth_Slightly_Open', 'Mustache', 'No_Beard',
-                'Pale_Skin', 'Young'],
+    attributes=['Bald', 'Bangs', 'Blond_Hair', 'Brown_Hair', 'Black_Hair',
+                'Mustache','Eyeglasses', 'Male', 'Bushy_Eyebrows',],
     K=[
         # one hair color at most
         Not(And(Atom('Black_Hair'), Atom('Blond_Hair'))),
@@ -128,13 +127,6 @@ CelebASetup = Setup(
         # a bald person has no bangs and no hair color
         Implies(Atom('Bald'), Not(Atom('Bangs'))),
         Implies(Atom('Bald'), Not(Or(Atom('Black_Hair'), Atom('Blond_Hair'), Atom('Brown_Hair')))),
-
-        # a mustache is a kind of beard
-        Not(And(Atom('Mustache'), Atom('No_Beard'))),
-
-        # facial hair means male
-        Implies(Atom('Mustache'), Atom('Male')),
-        Implies(Not(Atom('No_Beard')), Atom('Male')),
     ],
     concepts={
         'Bald': Atom('Bald'),
@@ -151,12 +143,15 @@ CelebASetup = Setup(
 
 
 AdultSetup = Setup(
-    attributes=['white', 'us_native', 'educ_ge13', 'prof_or_exec', 'married_civ', 'husband',
+    attributes=['white', 'us_native', 'educ_ge13', 'prof_or_exec', 'husband',
                 'male', 'age_odd', 'age_30_55', 'hours_ge45', 'has_gain', 'has_loss'],
-    K=[],
+    K=[
+        # husbands are males
+        Implies(Atom('husband'), Atom('male')),
+    ],
     concepts={
         'c_advanced_credential': And(Atom('educ_ge13'), Atom('prof_or_exec')),
-        'c_married_man': And(Atom('married_civ'), Atom('husband'), Atom('male')),
+        'c_husband': Atom('husband'),
         'c_demographic_majority': And(Atom('white'), Atom('us_native')),
         'c_investment_activity': Or(Atom('has_gain'), Atom('has_loss')),
         'c_prime_working': And(Atom('age_30_55'), Atom('hours_ge45')),

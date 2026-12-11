@@ -22,7 +22,9 @@ class CelebaRealization(Realization):
         self.device = device
         self.thres_int = thres_int
         self.test_int = test_int
-        self.attributes = setup.attributes
+
+        # all because AttGAN was trained with all of them
+        self.attributes = ['Bald', 'Bangs', 'Black_Hair', 'Blond_Hair', 'Brown_Hair', 'Bushy_Eyebrows', 'Eyeglasses', 'Male', 'Mouth_Slightly_Open', 'Mustache', 'No_Beard', 'Pale_Skin', 'Young']
         self.G = Generator(n_attrs=len(self.attributes), shortcut_layers=1, inject_layers=1,
                            img_size=img_size)
         self.G.load_state_dict(torch.load(ckpt_path, map_location='cpu')['G'])
@@ -37,7 +39,7 @@ class CelebaRealization(Realization):
     def realize(self, x, V, Vcf):
         img = Image.open(self.images_path / self.df.loc[x, self.name_col]).convert('RGB')
         img = self.tf(img).unsqueeze(0).to(self.device)
-        att = torch.tensor([[float(Vcf[a]) for a in self.attributes]])
+        att = torch.tensor([[float(Vcf[a]) if a in Vcf else float(self.df.loc[x, a] > 0) for a in self.attributes]])
         att = (att * 2 - 1) * self.thres_int
         for a, _ in self.changes(V, Vcf):
             j = self.attributes.index(a)
@@ -56,7 +58,7 @@ if __name__ == '__main__':
     df = pd.read_csv(CelebaConfig.labels_path)
     exp_setup = CelebASetup
 
-    attr = 'Bangs'
+    attr = 'Mustache'
 
     K = exp_setup.K
     R = CelebaRealization(df, crop=190)
