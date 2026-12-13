@@ -31,7 +31,6 @@ def get_config(config, dataset_cfg, model_cfg, concept, atom, seed, probe):
     config['out_concept'] = concept
     config['probe'] = probe
 
-    # the atomic query evaluated by this experiment
     config['atom'] = atom['atom']
     config['relation'] = atom['relation']
     config['attribute'] = atom['attribute']
@@ -44,9 +43,9 @@ def get_all_configs(runs=None, dataset_cfgs=None, probes=None):
     configs = []
 
     if dataset_cfgs is None:
-        dataset_cfgs = [XTRAINSConfig,  GTSRBConfig, CUBConfig, CelebaConfig, AdultConfig,] # GTSRBConfig, CUBConfig, CelebaConfig, ]
+        dataset_cfgs = [XTRAINSConfig, ]#AdultConfig, GTSRBConfig, CUBConfig, CelebaConfig, , ] # AdultConfig] #  CelebaConfig ,] # GTSRBConfig, CUBConfig, CelebaConfig, ]
     if runs is None:
-        runs = [0] # , 1, 2, 3, 4]
+        runs = [0, 1, 2, 3, 4]
     if probes is None:
         probes = ["linear"]  # , "lgbm", "ridge", "nn_standard"]
 
@@ -79,6 +78,7 @@ def get_all_configs(runs=None, dataset_cfgs=None, probes=None):
 
                             cfg["out_dir"] = out_dir
                             cfg["probe_path_id"] = probe_path_id
+
 
                             configs.append(cfg)
 

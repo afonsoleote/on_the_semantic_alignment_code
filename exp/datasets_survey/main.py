@@ -6,7 +6,6 @@ from exp.datasets_survey.config import get_all_configs
 from src.data.datamodules_generic import XTRAINSDataModule, GTSRBDataModule, CUBDataModule, \
     CelebaDataModule, AdultDataModule
 from src.framework.metrics import causal_effect, causal_effect_abs
-from src.reliability.metrics import alignment, alignment_abs
 from src.utils.meta_run import load_or_train_probe, save_experiment, runner, save_summary
 
 DATAMODULE_BY_ID = {
