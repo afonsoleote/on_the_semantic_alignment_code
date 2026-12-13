@@ -9,7 +9,8 @@ from torch.utils.data import DataLoader
 from torchvision import transforms
 
 from configs.experimental_setup import GTSRBSetup, CUBSetup, AdultSetup, XTRAINSSetup, CelebASetup
-from src.data.dataframe_data_handling import balanced_sample, filter_conditionals
+from src.data.dataframe_data_handling import balanced_sample, filter_conditionals, sample_exact_correlation, \
+    correlation, sample_context_correlation
 from src.data.datasets import GenericDataset
 from src.framework.counterfactual_intervention import labeling, counterfactual_intervention
 from src.generation.adult.realization import AdultRealization
@@ -52,7 +53,6 @@ class GenericDataModule:
         train_pool, test_pool = self._base_pools()
 
         self.test = balanced_sample(self, test_pool, test_size)
-        self.test_size = len(self.test)
 
         pool = balanced_sample(self, train_pool, tr_size + val_size)
         labels = self.df.loc[pool, self.out_features[0]]
@@ -71,7 +71,37 @@ class GenericDataModule:
             counts = self.df.loc[idx, self.out_features].mean().round(3).to_dict()
             print(f'[INFO] {name}: positive rate {counts}')
 
+######## splitting with correlation ########
+    def set_correlated_splits(self, target, other, corr, tr_size, val_size, test_size, verbose=True):
+        rng = np.random.RandomState(self.seed)
+        train_pool, test_pool = self._base_pools()
 
+        pool = self.df.loc[train_pool]
+        self.tr = sample_exact_correlation(pool, tr_size, target, other, corr, rng)
+        self.val = sample_exact_correlation(pool.drop(self.tr), val_size, target, other, corr, rng)
+        self.test = sample_exact_correlation(self.df.loc[test_pool], test_size, target, other, corr, rng)
+
+        if verbose:
+            print(f"Train correlation: {correlation(self.df, self.tr, target, other):.3f}")
+            print(f"Validation correlation: {correlation(self.df, self.val, target, other):.3f}")
+            print(f"Test correlation: {correlation(self.df, self.test, target, other):.3f}")
+
+    def set_context_correlated_splits(self, target, other, context, corr, context_prop,
+                                      tr_size, val_size, test_size, verbose=True):
+        rng = np.random.RandomState(self.seed)
+        train_pool, test_pool = self._base_pools()
+
+        pool = self.df.loc[train_pool]
+        self.tr = sample_context_correlation(pool, tr_size, target, other, context, corr, context_prop, rng)
+        self.val = sample_context_correlation(pool.drop(self.tr), val_size, target, other, context, corr, context_prop, rng)
+        self.test = sample_context_correlation(self.df.loc[test_pool], test_size, target, other, context, corr, context_prop, rng)
+
+        if verbose:
+            for name, idx in [('Train', self.tr), ('Validation', self.val), ('Test', self.test)]:
+                inside = idx[self.df.loc[idx, context] == 1]
+                outside = idx[self.df.loc[idx, context] == 0]
+                print(f"{name} correlation with {context}: {correlation(self.df, inside, target, other):.3f}, "
+                      f"without: {correlation(self.df, outside, target, other):.3f}")
 
 ######## data loading and preparation ########
     def _transform(self, stage):
@@ -231,7 +261,7 @@ class XTRAINSDataModule(GenericProbingDataModule):
         name_col = self.dataset_config.img_path_col
 
         samples = self._cf_pool(attr, 1, conditionals)
-        x_origs, x_cfs = self.counterfactuals(samples, attr, XTRAINSSetup, R, self.test_size)
+        x_origs, x_cfs = self.counterfactuals(samples, attr, XTRAINSSetup, R, len(self.test))
         if not x_origs:
             return [], torch.empty(0), torch.empty(0)
 
@@ -260,7 +290,7 @@ class GTSRBDataModule(GenericProbingDataModule):
         samples = filter_conditionals(self.df, samples, conditionals)
         samples = np.random.default_rng(self.seed).permutation(samples)
 
-        x_origs, x_cfs = self.counterfactuals(samples, attr, GTSRBSetup, R, self.test_size)
+        x_origs, x_cfs = self.counterfactuals(samples, attr, GTSRBSetup, R, len(self.test))
         if not x_origs:
             return [], torch.empty(0), torch.empty(0)
 
@@ -284,7 +314,7 @@ class CUBDataModule(GenericProbingDataModule):
         name_col = self.dataset_config.img_path_col
 
         samples = self._cf_pool(attr, 1, conditionals)
-        x_origs, x_cfs = self.counterfactuals(samples, attr, CUBSetup, R, self.test_size)
+        x_origs, x_cfs = self.counterfactuals(samples, attr, CUBSetup, R, len(self.test))
         if not x_origs:
             return [], torch.empty(0), torch.empty(0)
 
@@ -315,7 +345,7 @@ class CelebaDataModule(GenericProbingDataModule):
         ])
 
         samples = self._cf_pool(attr, 0, conditionals)
-        x_origs, x_cfs = self.counterfactuals(samples, attr, CelebASetup, R, size=self.test_size)
+        x_origs, x_cfs = self.counterfactuals(samples, attr, CelebASetup, R, size=len(self.test))
         if not x_origs:
             return [], torch.empty(0), torch.empty(0)
 
@@ -341,7 +371,7 @@ class AdultDataModule(GenericProbingDataModule):
         else:
             samples = self._cf_pool(attr, 0, conditionals)
 
-        x_origs, x_cfs = self.counterfactuals(samples, attr, AdultSetup, R, self.test_size)
+        x_origs, x_cfs = self.counterfactuals(samples, attr, AdultSetup, R, size=len(self.test))
         if not x_origs:
             return [], torch.empty(0), torch.empty(0)
 

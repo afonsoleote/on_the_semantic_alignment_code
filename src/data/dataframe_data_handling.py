@@ -109,3 +109,32 @@ def filter_conditionals(df, index, conditionals):
     if len(filtered) == 0:
         raise ValueError(f"No samples satisfy conditionals: {conditionals}")
     return filtered
+
+def sample_exact_correlation(df, size, target, other, corr, rng):
+    """samples a balanced index that have a given correlation, between 0 and 1."""
+    assert 0 <= corr <= 1
+
+    n11n00 = int(size * (1 + corr) / 4)
+    n10n01 = int(size * (1 - corr) / 4)
+    counts = {
+        (1, 1): n11n00,
+        (0, 0): n11n00,
+        (1, 0): n10n01,
+        (0, 1): n10n01,
+    }
+
+    idxs = []
+    for (t_val, o_val), n in counts.items():
+        subset = df[(df[target] == t_val) & (df[other] == o_val)]
+        idxs.append(subset.sample(n=min(n, len(subset)), random_state=rng).index)
+    return pd.Index(np.concatenate(idxs))
+
+
+def correlation(df, idx, target, other):
+    return df.loc[idx, target].corr(df.loc[idx, other])
+
+def sample_context_correlation(df, size, target, other, context, corr, context_prop, rng):
+    size_in = int(size * context_prop)
+    inside = sample_exact_correlation(df[df[context] == 1], size_in, target, other, corr, rng)
+    outside = sample_exact_correlation(df[df[context] == 0], size - size_in, target, other, 0, rng)
+    return inside.append(outside)
