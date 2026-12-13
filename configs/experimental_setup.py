@@ -11,14 +11,13 @@ class Setup:
 
 XTRAINSSetup = Setup(
     attributes=['circle_cargo', 'freight_cargo', 'empty_cargo', 'non_empty_cargo',
-                'reinforced_car', 'open_roof', 'long_wagon', 'short_wagon', 'circle_long_wagon',
+                'reinforced_car', 'open_roof', 'long_wagon', 'circle_long_wagon',
                 'two_circle_cargos', 'two_long_wagons', 'two_freight_cargos',
                 'three_wagons'],
     
     K=[
-        # every wagon has one cargo type and one length
+        # every wagon has one cargo type
         Or(Atom('circle_cargo'), Atom('freight_cargo'), Atom('empty_cargo')),
-        Or(Atom('long_wagon'), Atom('short_wagon')),
         Iff(Atom('non_empty_cargo'), Or(Atom('circle_cargo'), Atom('freight_cargo'))),
 
         # "two X" and "X on a long wagon" imply "some X"
@@ -37,15 +36,6 @@ XTRAINSSetup = Setup(
 
         # at most 4
         Not(And(Atom('empty_cargo'), Atom('two_circle_cargos'), Atom('two_freight_cargos'))),
-
-        # no short wagon means all wagons are long
-        Implies(And(Atom('circle_cargo'), Not(Atom('short_wagon'))), Atom('circle_long_wagon')),
-        Implies(And(Atom('two_circle_cargos'), Not(Atom('short_wagon'))), Atom('two_long_wagons')),
-        Implies(And(Atom('two_freight_cargos'), Not(Atom('short_wagon'))), Atom('two_long_wagons')),
-        Implies(And(Atom('three_wagons'), Not(Atom('short_wagon'))), Atom('two_long_wagons')),
-
-        # short wagon and two long wagons imply three wagons
-        Implies(And(Atom('short_wagon'), Atom('two_long_wagons')), Atom('three_wagons')),
     ],
 
     concepts={
@@ -58,7 +48,7 @@ XTRAINSSetup = Setup(
         'LongTrain': Or(Atom('two_long_wagons'), Atom('three_wagons')),
         'FreightTrain': Atom('two_freight_cargos'),
         'LongWagon': Atom('long_wagon'),
-        'RuralTrain': And(Atom('empty_cargo'), Atom('non_empty_cargo'), Atom('short_wagon')),
+        'RuralTrain': And(Atom('empty_cargo'), Atom('non_empty_cargo'), Not(Atom('long_wagon'))),
         'MixedTrain': And(Atom('empty_cargo'), Atom('freight_cargo'), Atom('circle_cargo')),
         'OpenRoofCar': Atom('open_roof'),
     },

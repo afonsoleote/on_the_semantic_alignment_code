@@ -6,7 +6,7 @@ from torchvision import transforms
 from configs.experimental_setup import XTRAINSSetup, Setup, GTSRBSetup, CUBSetup, CelebASetup, AdultSetup
 from configs.main_model import TypeAConfig, TypeBConfig, TypeCConfig, ClassIDConfig, SpeciesConfig, AttractiveConfig, \
     IncomeConfig
-from scripts.preliminaries_adult.main_income import AdultPreprocessor
+from src.utils.processor_adult  import AdultPreprocessor
 from src.data.dataframe_data_handling import load_image_input, load_row_input, load_image_input_cub
 from src.utils.common_paths import XTRAINS_NEW_CSV_PATH, XTRAINS_NEW_IMAGE_PATH, XTRAINS_NEW_CONFIG_PATH, \
     GTSRB_CSV_PATH, GTSRB_IMAGE_PATH, CUB_CSV_PATH, CUB_IMAGE_PATH, CUB_BB_PATH, CUB_PARTS_PATH, CELEBA_CSV_PATH, \
