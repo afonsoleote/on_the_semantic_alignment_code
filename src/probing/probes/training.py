@@ -166,6 +166,10 @@ def train_nn(dm, config):
     kwargs = {"verbose": False, "early_stopping": False}
     if "epochs" in config:
         kwargs["epochs"] = config["epochs"]
+    if "early_stopping" in config:
+        kwargs["early_stopping"] = config["early_stopping"]
+    if "patience" in config:
+        kwargs["patience"] = config["patience"]
 
     _, tr_loss, val_loss = probe.fit(x_tr, y_tr, x_val, y_val, **kwargs)
 
