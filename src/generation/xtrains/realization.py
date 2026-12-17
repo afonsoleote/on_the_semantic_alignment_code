@@ -223,8 +223,9 @@ if __name__ == '__main__':
     exp_setup = XTRAINSSetup
 
     attr = 'circle_cargo'
-    # conditionals = {'empty_cargo': 1, 'freight_cargo': 0}
-    conditionals = {'reinforced_car': 1}
+    conditionals = {'empty_cargo': 1, 'freight_cargo': 1}
+    # conditionals = {'reinforced_car': 1}
+    # conditionals = None
 
     K = exp_setup.K
     R = XTRAINSRealization(df)
