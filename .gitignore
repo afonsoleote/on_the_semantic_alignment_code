@@ -54,3 +54,6 @@ src/generation/adult/intervention_registry_2.py
 /_paper
 src/data/datamodules_xtrains.py
 exp/datasets_survey/analytics/preprocess.py
+
+!/exp/datasets_survey/analytics/results_processed.csv
+!/exp/datasets_survey/analytics/results.csv
