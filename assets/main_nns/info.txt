@@ -1,0 +1,8 @@
+.pth models must be of type dict with the following keys:
+
+"output": 'TypeA'
+"model_class": <class 'src.utils.models.type_a_model_recover.ConvExp16Recover'>
+"model_kwargs": {}
+"state_dict":{... what is stored in torch.save}
+
+Species.pth exceeds 100Mb so is out of repo
