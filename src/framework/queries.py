@@ -1,4 +1,7 @@
 import itertools
+
+from matplotlib import layout_engine
+
 from configs.experimental_setup import (AdultSetup, CelebASetup, CUBSetup, GTSRBSetup,
                                         XTRAINSSetup)
 from src.framework.symbolic_cf import SymbolicCF
@@ -14,10 +17,13 @@ SETUPS = {
 
 def consistent_labelings(setup):
     labelings = []
+    i =0
     for values in itertools.product([False, True], repeat=len(setup.attributes)):
         V = dict(zip(setup.attributes, values))
         if all(f.eval(V) for f in setup.K):
             labelings.append(V)
+        i += 1
+    print(len(labelings), i, 2**len(setup.attributes))
     return labelings
 
 
@@ -33,32 +39,49 @@ def independence_attributes(concept, setup, labelings, S=SymbolicCF()):
     phi = setup.concepts[concept]
     result = []
     for a in setup.attributes:
-        if a == concept or a in phi.atoms():
+        #if a == concept or a in phi.atoms():
+        if a == concept or a in phi.atoms() or a in {'three_wagons'}:
             continue
         if not relevant(a, phi, labelings, setup.K, S):
             result.append(a)
     return result
 
 def dependence_atoms(phi):
+    # kind: 'Atom', 'And', 'Or', ...
     kind = type(phi).__name__
+
+    # a single attribute always decides the concept so no condition
     if kind == 'Atom':
         return [(phi.name, {})]
 
     atoms = []
     for part in phi.fs:
+        # the attribute of this part
+        if type(part).__name__ == 'Not':
+            attribute = part.f.name
+        else:
+            attribute = part.name
+
+        # the other parts are fixed so that this attribute alone decides the concept
         condition = {}
         for other in phi.fs:
             if other is part:
                 continue
-            value = kind == 'And'
+
+            # the attribute of the other part, and whether it appears negated
             if type(other).__name__ == 'Not':
-                condition[other.f.name] = not value
+                b, positive = other.f.name, False
             else:
-                condition[other.name] = value
-        if type(part).__name__ == 'Not':
-            atoms.append((part.f.name, condition))
-        else:
-            atoms.append((part.name, condition))
+                b, positive = other.name, True
+
+            if kind == 'And':
+                # conjunction: the other part must be true
+                condition[b] = positive
+            else:
+                # disjunction: the other part must be false
+                condition[b] = not positive
+
+        atoms.append((attribute, condition))
     return atoms
 
 
@@ -132,7 +155,6 @@ def query_atoms(setup):
             atom['atom'] = atom_string(concept, atom['relation'], atom['attribute'], atom['conditionals'])
         queries[concept] = atoms
     return queries
-
 
 
 if __name__ == '__main__':

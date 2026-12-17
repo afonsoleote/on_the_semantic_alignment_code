@@ -206,7 +206,7 @@ def draw_bars(ax1, ax2, model_data):
     ax2.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0], [0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax1.yaxis.set_major_formatter(FormatStrFormatter(TICK_FMT))
     ax2.yaxis.set_major_formatter(FormatStrFormatter(TICK_FMT))
-    ax1.yaxis.grid(True, color="0.9", linewidth=0.2)
+    # ax1.yaxis.grid(True, color="0.9", linewidth=0.2)
     ax1.set_axisbelow(True)
     if SHOW_GRID:
         for y in np.linspace(ACC_YLIM[0], 1.0, GRID_LEVELS)[:-1]:
@@ -291,7 +291,7 @@ def plot_all(data):
     make_panels(data, figsize=(9, 2.2), label_fn=label_with_names, legend_kw=dict(loc="lower center", anchor=(0.5, -0.04), ncol=2, fontsize=10))
 
     plt.subplots_adjust(top=0.900, bottom=0.550, left=0.055,  right=0.970,  hspace=0.200, wspace=0.125)
-    plt.savefig("acc_alg_bars.pdf")
+    # plt.savefig("acc_alg_bars.pdf")
     plt.show()
 
 
@@ -300,7 +300,7 @@ def plot_all_letters(data):
                 legend_kw=dict(loc="lower center", anchor=(0.5, -0.04), ncol=2, fontsize=10))
 
     plt.subplots_adjust(top=0.920, bottom=0.560, left=0.020,  right=0.955,  hspace=0.200, wspace=0.060)
-    plt.savefig("acc_alg_bars_letters.pdf")
+    # plt.savefig("acc_alg_bars_letters.pdf")
     plt.show()
 
 
@@ -308,8 +308,9 @@ def main():
     df = pd.read_csv(INPUT_CSV)
     data = summarize(df)
     styling()
+    plot_all_letters(data)
     plot_all(data)
-    plot_all_letters(data)   # alternative layout
+
 
 
 if __name__ == "__main__":

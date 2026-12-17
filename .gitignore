@@ -50,3 +50,7 @@ scripts/preliminaries_adult/preprocess.py
 src/generation/adult/intervention_registry_2.py
 /scripts/statistics_chapter_5
 /scripts/data_generation/output
+/scripts
+/_paper
+src/data/datamodules_xtrains.py
+exp/datasets_survey/analytics/preprocess.py

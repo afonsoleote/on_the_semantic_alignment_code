@@ -25,7 +25,8 @@ class SymbolicCF:
         while level:
             next_level = set()
             for changed in level:
-                # contains a counterfactual already found: cannot be minimal
+
+                # minimality
                 contains_found = False
                 for counterfactual in found:
                     if self.distance_set_inclusion(labeling, counterfactual).issubset(changed):
@@ -50,6 +51,7 @@ class SymbolicCF:
                         next_level.add(changed.union([attribute]))
             level = next_level
 
+            # fixed order before returning them (sorted by how many they change and then lexicographically)
             found.sort(key=lambda cf: (len(self.distance_set_inclusion(labeling, cf)),
                                                    sorted(self.distance_set_inclusion(labeling, cf))))
 
