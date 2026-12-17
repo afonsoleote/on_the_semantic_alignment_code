@@ -61,9 +61,11 @@ if __name__ == '__main__':
     attr = 'Mustache'
 
     K = exp_setup.K
-    R = CelebaRealization(df, crop=190)
-
-    for x in df.index[df[attr] == 0]:
+    R = CelebaRealization(df, crop=190, test_int=1.0)
+    # print(df['image_id'] == '200875.jpg')
+    #exit()
+    #for x in df.index[df[attr] == 0]:
+    for x in df.index[df['image_id'] == '083096.jpg']:
         V = labeling(df, x, exp_setup.attributes)
         x_cf = counterfactual_intervention(x, V, attr, K, R)
         if x_cf is None:
