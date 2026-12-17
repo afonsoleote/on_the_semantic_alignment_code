@@ -1,2 +1,10 @@
-*
-!.gitignore
+!datasets/adult/adult.csv
+!datasets/celebA/csv/labels.csv
+!datasets/CUB_200_2011/csv/CUB_attributes_id.csv
+!datasets/CUB_200_2011/parts/part_locs.txt
+!datasets/CUB_200_2011/bounding_boxes.txt
+!datasets/gtsrb/GT_standard.csv
+!datasets/xtrains_new/labels_new.csv
+!main_nns/info.txt
+
+

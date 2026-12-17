@@ -64,3 +64,9 @@ exp/datasets_survey/analytics/preprocess.py
 !/exp/misalign_units_ranking/analytics/results_processed.csv
 
 !/exp/misalign_units_ranking/single_unit_rankings.csv
+/assets/main_nns/bkp
+/assets/main_nns/old
+assets/main_nns/Species.pth
+assets/main_nns/Smiling_resnet18.pth
+assets/generators/attgan.pth
+assets/generators/stargan.ckpt
